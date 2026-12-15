@@ -26,7 +26,7 @@
   function open(opts) {
     const local = /[?&]localnet\b/.test(location.search);
     const seen = new Set();
-    const n = { code: opts.code, role: opts.role, id: opts.id || randomId(), p2p: false, closed: false, lastHeard: 0 };
+    const n = { code: opts.code, role: opts.role, id: opts.id || randomId(), closed: false, lastHeard: 0 };
     let es = null, peer = null, conn = null, bc = null, retry = 0;
 
     function receive(m, via) {
@@ -52,12 +52,28 @@
     }
 
     // ---- connexion directe ----
+    // Une connexion directe peut s'ouvrir d'un seul côté (box, pare-feu) : l'hôte croit
+    // alors parler à l'invité qui ne reçoit rien. On ne lui fait confiance que si l'on
+    // a reçu quelque chose par elle il y a peu ; sinon on passe aussi par le relais.
+    let heardP2P = 0;
+    const P2P_FRESH = 12000;
     function useConn(c) {
-      c.on('open', () => { if (n.closed) return; if (conn && conn !== c) { try { conn.close(); } catch (e) { /* rien */ } } conn = c; n.p2p = true; if (opts.onLink) opts.onLink('p2p'); });
-      c.on('data', (m) => receive(m, 'p2p'));
-      c.on('close', () => { if (conn === c) { conn = null; n.p2p = false; if (opts.onLink) opts.onLink('relay'); } });
+      c.on('open', () => {
+        if (n.closed) return;
+        if (conn && conn !== c) { try { conn.close(); } catch (e) { /* rien */ } }
+        conn = c;
+        try { c.send({ t: 'ping', f: n.id }); } catch (e) { /* rien */ }
+        if (opts.onLink) opts.onLink('p2p');
+      });
+      c.on('data', (m) => {
+        if (c === conn || !conn) { conn = c; heardP2P = Date.now(); }
+        if (m && m.t === 'ping') { if (m.f !== n.id) n.lastHeard = Date.now(); return; }
+        receive(m, 'p2p');
+      });
+      c.on('close', () => { if (conn === c) { conn = null; heardP2P = 0; if (opts.onLink) opts.onLink('relay'); } });
       c.on('error', () => {});
     }
+    Object.defineProperty(n, 'p2p', { get: () => !!conn && conn.open !== false && Date.now() - heardP2P < P2P_FRESH });
     function startPeer() {
       if (local || n.closed) return;
       loadPeerJs().then(() => {
@@ -85,9 +101,10 @@
     n.send = (msg, imp) => {
       if (n.closed) return;
       const m = { ...msg, f: n.id, k: randomId() };
-      let sent = false;
-      if (conn && n.p2p) { try { conn.send(m); sent = true; } catch (e) { /* on passe par le relais */ } }
-      if (!sent || imp) relay(m);
+      const direct = n.p2p;
+      // On écrit toujours sur la connexion directe si elle existe (c'est elle qui prouve qu'elle marche)
+      if (conn) { try { conn.send(m); } catch (e) { /* le relais prend le relais */ } }
+      if (!direct || imp) relay(m);
     };
     n.close = () => {
       n.closed = true;
