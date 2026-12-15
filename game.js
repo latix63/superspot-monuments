@@ -99,7 +99,10 @@ function renderDex() {
     }).join('');
     return `<div class="dex-country"><h3><img src="${flagUrl(cc)}" alt="" width="24" height="18" loading="lazy"><span>${esc(countryName(cc))}</span><b>${got}/${ms.length}</b></h3><div class="dex-items">${items}</div></div>`;
   }).join('');
-  $('#dex-count').textContent = `${MONUMENTS.filter((m) => best[m.id]).length}/${MONUMENTS.length}`;
+  const count = MONUMENTS.filter((m) => best[m.id]).length;
+  $('#dex-count').textContent = `${count}/${MONUMENTS.length}`;
+  $('#dex-progress').max = MONUMENTS.length;
+  $('#dex-progress').value = count;
 }
 function renderResume() {
   const d = loadDuel(), s = loadSolo();
