@@ -6,6 +6,9 @@
 // =====================================================================
 'use strict';
 const $ = (s) => document.querySelector(s);
+// Comme dans SuperSpot, la version affichée suit le paramètre de cache de game.js.
+const GAME_VERSION = document.currentScript?.src.match(/[?&]v=(\d+)/)?.[1];
+if (GAME_VERSION) $('#app-version').textContent = 'v' + GAME_VERSION;
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const tr = (s) => (window.t ? window.t(s) : s);
 const KEY_STORAGE = 'superspot.apiKey';   // même clé que SuperSpot
