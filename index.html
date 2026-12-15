@@ -8,14 +8,14 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="style.css?v=8">
+  <link rel="stylesheet" href="style.css?v=9">
 </head>
 <body data-screen="scr-home">
 
 <!-- ============ ACCUEIL ============ -->
 <section id="scr-home" class="screen active">
   <header class="m-top">
-    <a class="m-switch" href="https://latix63.github.io/superspot/#jeux" title="Choisir un autre jeu">← Changer de jeu</a>
+    <a class="m-switch" href="https://latix63.github.io/superspot/#jeux" title="Choisir un autre jeu"><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4m7-7-7 7 7 7"/></svg>Changer de jeu</a>
     <h1 class="m-logo"><img src="img/logo-superspot-monuments.webp" alt="SuperSpot Monuments" width="1774" height="887" fetchpriority="high"></h1>
     <div class="m-tools">
       <input id="m-name" class="m-name" type="text" maxlength="16" placeholder="TON PSEUDO" autocomplete="off" aria-label="Ton pseudo">
@@ -37,7 +37,7 @@
 
     <div class="m-cards">
       <section class="m-card">
-        <h2>Solo</h2>
+        <h2><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="14" r="8"/><path d="M10 2h4m-2 0v3m6 3 2-2m-8 8 3-4"/></svg>Solo</h2>
         <p>Un monument, un chrono. Plus tu es rapide, plus tu marques de points.</p>
         <label class="m-field"><span>Difficulté</span>
           <select id="solo-diff">
@@ -50,18 +50,19 @@
       </section>
 
       <section class="m-card">
-        <h2>Duel en direct</h2>
+        <h2><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 3 4 1 11 11-3 3L4 7zM14 19l5-5m-2 3 4 4M14 8l4-4 3-1-1 4-4 4M9 15l-3 3m-1-4 5 5m-3-2-4 4"/></svg>Duel en direct</h2>
         <p>Même monument, même point de départ : le premier qui le photographie gagne la manche. Les indices arrivent chez vous deux en même temps.</p>
-        <button class="m-btn primary big" id="btn-create" type="button">Créer une salle</button>
+        <label class="join-label" for="room-code">Code de la salle</label>
         <div class="m-join">
           <input id="room-code" type="text" maxlength="5" placeholder="CODE" autocomplete="off" aria-label="Code de la salle">
           <button class="m-btn" id="btn-join" type="button">Rejoindre</button>
         </div>
+        <button class="m-btn primary big" id="btn-create" type="button">Créer une salle</button>
       </section>
     </div>
 
     <details class="m-key" id="m-key-box">
-      <summary>Clé API Google Maps <span id="m-key-state"></span></summary>
+      <summary><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="5"/><path d="m12 11 8-8m-4 4 3 3m-1-5 3 3"/></svg>Clé API Google Maps <span id="m-key-state"></span></summary>
       <p>Le jeu utilise Google Street View. C'est la même clé que dans SuperSpot : si tu l'as déjà enregistrée là-bas, il n'y a rien à faire.</p>
       <input id="m-key" type="password" placeholder="AIza…" autocomplete="off" aria-label="Clé API Google Maps">
       <button class="m-btn" id="btn-key" type="button">Enregistrer</button>
@@ -69,7 +70,8 @@
     <p class="m-error" id="home-error"></p>
 
     <section class="m-dex">
-      <h2>Monuments photographiés <b id="dex-count">0/0</b></h2>
+      <h2><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8 12 3l10 5H2Zm2 13h16M6 11v7m6-7v7m6-7v7"/></svg>Monuments photographiés <b id="dex-count">0/0</b></h2>
+      <progress id="dex-progress" max="1" value="0" aria-label="Monuments photographiés"></progress>
       <p class="m-dex-note">Les monuments restent cachés tant que tu ne les as pas photographiés.</p>
       <div class="m-dex-grid" id="dex-grid" translate="no"></div>
     </section>
@@ -186,6 +188,6 @@
 <script src="core.js?v=7" defer></script>
 <script src="data.js?v=7" defer></script>
 <script src="net.js?v=7" defer></script>
-<script src="game.js?v=7" defer></script>
+<script src="game.js?v=9" defer></script>
 </body>
 </html>
