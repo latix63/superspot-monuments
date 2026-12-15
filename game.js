@@ -577,7 +577,11 @@ function renderResultMap(m, spawn, lines) {
 function saveBest(m, ms) {
   const best = store.get(BEST_KEY) || {};
   const isBest = !best[m.id] || ms < best[m.id];
-  if (isBest) { best[m.id] = ms; store.set(BEST_KEY, best); }
+  if (isBest) {
+    best[m.id] = ms;
+    store.set(BEST_KEY, best);
+    window.dispatchEvent(new Event('monuments-record'));
+  }
   return isBest;
 }
 
