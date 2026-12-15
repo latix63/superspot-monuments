@@ -33,10 +33,11 @@ assert.ok(Math.abs(MON.zoomToFov(1) - 90) < 1e-9, 'zoom 1 = 90°');
 
 // ---- indices : chrono commun, et demande = pour les deux ----
 assert.equal(MON.hintsUnlocked(0), 1, 'premier indice tout de suite');
-assert.equal(MON.hintsUnlocked(61000), 2);
+assert.equal(MON.hintsUnlocked(61000), 1, 'indices espacés');
+assert.equal(MON.hintsUnlocked(121000), 2);
 assert.equal(MON.hintsUnlocked(10000, 2), 3, 'indices demandés en avance');
 assert.equal(MON.hintsUnlocked(9e9, 0), MON.HINTS.length);
-assert.equal(MON.nextHintIn(0), 60000);
+assert.equal(MON.nextHintIn(0), 120000);
 assert.equal(MON.nextHintIn(9e9), null);
 assert.ok(MON.soloPoints(0) === 5000 && MON.soloPoints(60000) > MON.soloPoints(120000));
 assert.equal(MON.soloPoints(0, 2), 4500);

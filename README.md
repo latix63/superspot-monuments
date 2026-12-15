@@ -15,10 +15,11 @@ un monument est tiré au sort, tu lis un petit bout de son histoire et un indice
   tant que tu ne les as pas photographiés ; la liste est rangée par pays, avec les drapeaux.
 - Le chrono ne démarre que quand tu fermes la fiche du monument (en duel : quand les **deux** joueurs ont cliqué sur « C'est parti ! »).
 - La photo compte si tu es assez près et que le monument est dans le cadre (distance et angle, sans IA).
-- Indices au fil du temps, **en même temps pour les deux joueurs** : 2e indice à 1 min, distance à vol d'oiseau à 2 min,
-  indice précis à 3 min, flèche sur la boussole à 4 min, zone sur la mini-carte à 5 min 30.
+- Indices au fil du temps, **en même temps pour les deux joueurs** : 2e indice à 2 min, distance à vol d'oiseau à 4 min,
+  indice précis à 6 min, flèche sur la boussole à 8 min, zone sur la mini-carte à 10 min ; fin de manche à 15 min.
   « Indice maintenant » en débloque un tout de suite (pour les deux en duel, −250 points en solo).
-- Mini-carte identique à SuperSpot : en bas à droite, flèche rouge orientée comme la vue, + / −, s'agrandit au survol, bouton pour l'épingler.
+- La fiche du début montre une photo Street View du monument.
+- Mini-carte identique à SuperSpot, mais sans aucun texte (routes et eau seulement) : en bas à droite, flèche rouge orientée comme la vue, + / −, s'agrandit au survol, bouton pour l'épingler.
 - Duel en direct (1, 3 ou 5 manches) : même monument et même départ ; le premier qui le photographie gagne la manche. F5 : on revient dans la partie.
 
 ## Fichiers

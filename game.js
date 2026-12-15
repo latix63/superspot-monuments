@@ -247,7 +247,13 @@ function initMinimap() {
   S.map = new google.maps.Map($('#minimap-map'), {
     zoom: 16, minZoom: 1, maxZoom: 21, disableDefaultUI: true, clickableIcons: false, keyboardShortcuts: false,
     gestureHandling: 'greedy', backgroundColor: '#f2f3f5',
-    styles: [{ featureType: 'poi', stylers: [{ visibility: 'off' }] }],
+    // routes et eau seulement : aucun nom de rue, de quartier ni de lieu (sinon la carte donnerait la réponse)
+    styles: [
+      { elementType: 'labels', stylers: [{ visibility: 'off' }] },
+      { featureType: 'poi', stylers: [{ visibility: 'off' }] },
+      { featureType: 'transit', stylers: [{ visibility: 'off' }] },
+      { featureType: 'administrative', elementType: 'geometry', stylers: [{ visibility: 'off' }] },
+    ],
   });
   S.marker = new google.maps.Marker({
     map: S.map, clickable: false,
@@ -297,11 +303,32 @@ async function findSpawn(m, diff) {
   throw new Error(tr('Pas de point de départ Street View trouvé autour de ce monument. Réessaie.'));
 }
 
+// Photo du monument pour la fiche du début : une vue Street View proche, tournée vers lui
+async function findMonumentView(m) {
+  const src = google.maps.StreetViewSource;
+  for (const radius of [Math.min(80, m.r), Math.min(250, m.r), m.r * 0.8]) {
+    try {
+      const { data } = await S.sv.getPanorama({ location: { lat: m.lat, lng: m.lng }, radius, sources: [src.GOOGLE || src.OUTDOOR], preference: google.maps.StreetViewPreference.NEAREST });
+      const loc = data && data.location;
+      if (!loc || !loc.pano) continue;
+      const pos = { lat: loc.latLng.lat(), lng: loc.latLng.lng() };
+      const dist = Math.max(MON.distance(pos, m), 15);
+      const deg = (x) => (x * 180) / Math.PI;
+      const fov = Math.max(35, Math.min(100, 2 * deg(Math.atan((Math.max(m.w, m.h) * 0.65) / dist))));
+      const pitch = Math.max(0, Math.min(35, deg(Math.atan((m.h * 0.45) / dist))));
+      return { pano: loc.pano, h: Math.round(MON.bearing(pos, m)), p: Math.round(pitch), fov: Math.round(fov) };
+    } catch (e) {
+      if (!String((e && (e.code || e.status)) || e).includes('ZERO_RESULTS')) return null;
+    }
+  }
+  return null;
+}
+
 // ---------------------------------------------------------------------
 //  Manche (commune au solo et au duel)
 // ---------------------------------------------------------------------
-async function openRound({ m, spawn, startAt, asked = 0, req = 0, found = null, view = null, tag = '' }) {
-  S.m = m; S.spawn = spawn; S.startAt = startAt; S.asked = asked; S.req = req; S.found = found; S.over = false;
+async function openRound({ m, spawn, pic = null, startAt, asked = 0, req = 0, found = null, view = null, tag = '' }) {
+  S.m = m; S.spawn = spawn; S.pic = pic; S.startAt = startAt; S.asked = asked; S.req = req; S.found = found; S.over = false;
   show('scr-game');
   loading(true, tr('Arrivée sur place…'));
   await loadMaps(S.key);
@@ -333,6 +360,9 @@ function showIntro(first) {
   $('#intro-city').textContent = mText(m, 'city');
   $('#intro-story').textContent = mText(m, 'story');
   $('#intro-hint').textContent = mText(m, 'hints')[0];
+  const img = $('#intro-photo');
+  img.hidden = !S.pic;
+  if (S.pic) { img.src = staticUrl(S.pic); img.alt = mText(m, 'name'); }
   $('#intro').hidden = false;
   renderIntroWait();
 }
@@ -486,8 +516,8 @@ async function startSolo(diff) {
     const id = MON.drawMonuments(MONUMENTS, 1, recent)[0];
     store.set(RECENT_KEY, [id, ...recent].slice(0, Math.floor(MONUMENTS.length / 2)));
     const m = byId(id);
-    const spawn = await findSpawn(m, diff);
-    await openRound({ m, spawn, startAt: 0, tag: tr('Solo') });
+    const [spawn, pic] = await Promise.all([findSpawn(m, diff), findMonumentView(m)]);
+    await openRound({ m, spawn, pic, startAt: 0, tag: tr('Solo') });
     saveAll();
   } catch (e) { homeError(e.message || String(e)); }
 }
@@ -532,7 +562,7 @@ async function resumeSolo(s) {
   if (!checkIdentity()) return;
   S.duel = null; S.mode = 'solo'; S.solo = { diff: s.diff };
   try {
-    await openRound({ m: byId(s.m), spawn: s.spawn, startAt: s.startAt || 0, asked: s.asked, req: s.req, view: s.view, tag: tr('Solo') });
+    await openRound({ m: byId(s.m), spawn: s.spawn, pic: s.pic || null, startAt: s.startAt || 0, asked: s.asked, req: s.req, view: s.view, tag: tr('Solo') });
     toast('Partie reprise là où tu l\'avais laissée.');
   } catch (e) { homeError(e.message || String(e)); }
 }
@@ -543,7 +573,7 @@ function viewNow() {
 }
 function saveAll() {
   if (S.mode === 'solo' && !S.over && S.m && document.body.dataset.screen === 'scr-game') {
-    store.set(SOLO_KEY, { m: S.m.id, diff: S.solo.diff, spawn: S.spawn, startAt: S.startAt || 0, asked: S.asked, req: S.req, view: S.startAt ? viewNow() : null, t: Date.now() });
+    store.set(SOLO_KEY, { m: S.m.id, diff: S.solo.diff, spawn: S.spawn, pic: S.pic, startAt: S.startAt || 0, asked: S.asked, req: S.req, view: S.startAt ? viewNow() : null, t: Date.now() });
   } else if (S.duel) saveDuel();
 }
 
@@ -631,7 +661,7 @@ function packState() {
   const o = { t: 'st', name: S.name, r, found: d.found, asked: d.asked, ready: d.ready };
   if (d.role === 'host') {
     o.cfg = d.cfg;
-    o.rounds = d.rounds.map((x) => ({ m: x.m, s: [x.spawn.pano, x.spawn.lat, x.spawn.lng, x.spawn.h] }));
+    o.rounds = d.rounds.map((x) => ({ m: x.m, s: [x.spawn.pano, x.spawn.lat, x.spawn.lng, x.spawn.h], v: x.pic ? [x.pic.pano, x.pic.h, x.pic.p, x.pic.fov] : null }));
     if (r && d.startAt[r]) o.el = Date.now() - d.startAt[r];
   }
   return o;
@@ -697,7 +727,7 @@ function guestSync(m) {
   const d = S.duel;
   if (m.cfg) d.cfg = { rounds: [1, 3, 5].includes(+m.cfg.rounds) ? +m.cfg.rounds : 3, diff: m.cfg.diff in { easy: 1, normal: 1, hard: 1 } ? m.cfg.diff : 'normal' };
   if (Array.isArray(m.rounds)) {
-    const rounds = m.rounds.map((x) => (x && byId(x.m) && Array.isArray(x.s) ? { m: x.m, spawn: { pano: String(x.s[0]), lat: +x.s[1], lng: +x.s[2], h: +x.s[3] || 0 } } : null));
+    const rounds = m.rounds.map((x) => (x && byId(x.m) && Array.isArray(x.s) ? { m: x.m, spawn: { pano: String(x.s[0]), lat: +x.s[1], lng: +x.s[2], h: +x.s[3] || 0 }, pic: Array.isArray(x.v) ? { pano: String(x.v[0]), h: +x.v[1] || 0, p: +x.v[2] || 0, fov: +x.v[3] || 60 } : null } : null));
     if (rounds.every(Boolean) && rounds.length >= d.rounds.length) d.rounds = rounds;
   }
   const r = m.r | 0;
@@ -729,8 +759,8 @@ async function hostPrepareRound(r) {
       store.set(RECENT_KEY, [...d.order, ...recent].slice(0, Math.floor(MONUMENTS.length / 2)));
     }
     const m = byId(d.order[r - 1]);
-    const spawn = await findSpawn(m, d.cfg.diff);
-    d.rounds[r - 1] = { m: m.id, spawn };
+    const [spawn, pic] = await Promise.all([findSpawn(m, d.cfg.diff), findMonumentView(m)]);
+    d.rounds[r - 1] = { m: m.id, spawn, pic };
     d.launching = false;
     await playDuelRound(r);
     sendState(true);
@@ -758,7 +788,7 @@ async function playDuelRound(r) {
   const done = d.found[r] || d.opp.found[r] || d.timeout[r] || (d.startAt[r] && Date.now() - d.startAt[r] >= MON.ROUND_MS);
   const view = d.view && d.view.r === r ? d.view : null;
   try {
-    await openRound({ m: byId(x.m), spawn: x.spawn, startAt: d.startAt[r] || 0, asked: Math.max(d.asked[r] || 0, d.opp.asked[r] || 0), found: d.found[r] || null, view, tag: `${tr('Duel')} · ${tr('manche')} ${r}/${d.cfg.rounds}` });
+    await openRound({ m: byId(x.m), spawn: x.spawn, pic: x.pic || null, startAt: d.startAt[r] || 0, asked: Math.max(d.asked[r] || 0, d.opp.asked[r] || 0), found: d.found[r] || null, view, tag: `${tr('Duel')} · ${tr('manche')} ${r}/${d.cfg.rounds}` });
   } catch (e) { toast(e.message || String(e), 4000); }
   $('#hud-round').textContent = `${tr('Manche')} ${r}/${d.cfg.rounds}`;
   $('#hud-opp').hidden = false;
