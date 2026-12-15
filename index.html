@@ -8,14 +8,17 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="style.css?v=10">
+  <link rel="stylesheet" href="style.css?v=11">
 </head>
 <body data-screen="scr-home">
 
 <!-- ============ ACCUEIL ============ -->
 <section id="scr-home" class="screen active">
   <header class="m-top">
-    <a class="m-switch" href="https://latix63.github.io/superspot/#jeux" title="Choisir un autre jeu"><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4m7-7-7 7 7 7"/></svg>Changer de jeu</a>
+    <div class="dex-nav">
+      <a class="m-switch" href="https://latix63.github.io/superspot/#jeux" title="Choisir un autre jeu"><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4m7-7-7 7 7 7"/></svg>Modes</a>
+      <button class="m-btn" id="open-dex" type="button" aria-haspopup="dialog" aria-controls="monudex"><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8 12 3l10 5H2Zm2 13h16M6 11v7m6-7v7m6-7v7"/></svg>MonuDex <span id="dex-count">0/0</span></button>
+    </div>
     <h1 class="m-logo"><img src="img/logo-superspot-monuments.webp" alt="SuperSpot Monuments" width="1774" height="887" fetchpriority="high"></h1>
     <div class="m-tools">
       <input id="m-name" class="m-name" type="text" maxlength="16" placeholder="TON PSEUDO" autocomplete="off" aria-label="Ton pseudo">
@@ -71,13 +74,28 @@
     <p class="m-error" id="home-error"></p>
 
     <section class="m-dex">
-      <h2><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8 12 3l10 5H2Zm2 13h16M6 11v7m6-7v7m6-7v7"/></svg>Monuments photographiés <b id="dex-count">0/0</b></h2>
-      <progress id="dex-progress" max="1" value="0" aria-label="Monuments photographiés"></progress>
-      <p class="m-dex-note">Les monuments restent cachés tant que tu ne les as pas photographiés.</p>
-      <div class="m-dex-grid" id="dex-grid" translate="no"></div>
+      <h2>Tes dernières découvertes <button class="m-btn" id="all-dex" type="button" aria-haspopup="dialog">Tout voir →</button></h2>
+      <div id="discoveries" translate="no"></div>
     </section>
   </main>
 </section>
+
+<dialog id="monudex" class="m-dex" aria-labelledby="dex-title">
+  <header>
+    <h2 id="dex-title">MonuDex <b id="dex-total"></b></h2>
+    <button class="m-btn" id="close-dex" type="button" aria-label="Fermer" autofocus>×</button>
+    <progress id="dex-progress" max="1" value="0" aria-label="Monuments photographiés"></progress>
+    <div class="dex-filters">
+      <select id="dex-status" aria-label="Statut">
+        <option value="all">Tous les monuments</option>
+        <option value="found">Photographiés</option>
+        <option value="hidden">À découvrir</option>
+      </select>
+      <select id="dex-country" aria-label="Pays"><option value="">Tous les pays</option></select>
+    </div>
+  </header>
+  <div id="dex-grid" translate="no" tabindex="0"></div>
+</dialog>
 
 <!-- ============ SALLE D'ATTENTE ============ -->
 <section id="scr-lobby" class="screen">
@@ -219,7 +237,7 @@
 <script src="core.js?v=7" defer></script>
 <script src="data.js?v=7" defer></script>
 <script src="net.js?v=7" defer></script>
-<script src="game.js?v=10" defer></script>
+<script src="game.js?v=11" defer></script>
 <script src="sync.js?v=10" defer></script>
 </body>
 </html>
