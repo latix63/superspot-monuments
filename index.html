@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="style.css?v=9">
+  <link rel="stylesheet" href="style.css?v=10">
 </head>
 <body data-screen="scr-home">
 
@@ -23,6 +23,7 @@
         <button class="m-btn lang-btn" id="btn-lang" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Language"><img id="lang-flag" src="" alt="" width="22" height="16"><b id="lang-code">FR</b></button>
         <div class="lang-menu" id="lang-menu" hidden></div>
       </div>
+      <button id="btn-settings" class="m-btn" type="button" aria-label="Paramètres" aria-haspopup="dialog" aria-controls="settings"><svg class="symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path stroke-width="2.8" d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42m0-14.14-1.42 1.42M6.35 17.65l-1.42 1.42"/></svg><span>Paramètres</span></button>
     </div>
   </header>
 
@@ -182,12 +183,43 @@
   </div>
 </section>
 
+<dialog id="settings" aria-labelledby="settings-title">
+  <header><svg class="symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path stroke-width="2.8" d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42m0-14.14-1.42 1.42M6.35 17.65l-1.42 1.42"/></svg><div><h2 id="settings-title">Paramètres</h2>
+    <p>Retrouve tes monuments et tes meilleurs temps sur ordinateur et mobile.</p></div>
+  </header>
+  <div class="settings-body">
+    <section>
+      <h3>Compte Google</h3>
+      <p>Connecte-toi avec le même compte sur tes appareils. Ta progression se synchronise à chaque nouveau record et au retour dans le jeu.</p>
+      <p id="account-name" translate="no" hidden></p>
+      <div class="sync-actions">
+        <button type="button" id="connect" class="m-btn primary">Se connecter avec Google</button>
+        <button type="button" id="sync-now" class="m-btn primary" hidden>Synchroniser</button>
+        <button type="button" id="disconnect" class="m-btn" hidden>Se déconnecter</button>
+      </div>
+      <p class="feedback" id="cloud-state" role="status"></p>
+    </section>
+    <section>
+      <h3>Sans compte</h3>
+      <p>Copie ton code, puis colle-le sur l’autre appareil. La fusion conserve le meilleur temps pour chaque monument.</p>
+      <textarea id="transfer" maxlength="16000" rows="2" placeholder="Colle ton code ici (SSM1.…)" aria-label="Code de progression Monuments" spellcheck="false" autocomplete="off" translate="no"></textarea>
+      <div class="sync-actions">
+        <button type="button" id="copy-progress" class="m-btn">Copier mon code</button>
+        <button type="button" id="merge-progress" class="m-btn primary">Fusionner</button>
+      </div>
+      <p class="feedback" id="transfer-state" role="status"></p>
+    </section>
+  </div>
+  <footer><button type="button" class="m-btn ghost" id="close-settings" autofocus>Fermer</button></footer>
+</dialog>
+
 <div class="loading" id="loading" hidden><div class="spinner"></div><p id="loading-text">Chargement…</p></div>
 
 <script src="i18n.js?v=7"></script>
 <script src="core.js?v=7" defer></script>
 <script src="data.js?v=7" defer></script>
 <script src="net.js?v=7" defer></script>
-<script src="game.js?v=9" defer></script>
+<script src="game.js?v=10" defer></script>
+<script src="sync.js?v=10" defer></script>
 </body>
 </html>
