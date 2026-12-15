@@ -135,5 +135,7 @@ I18N_SET({
  "Prêt !": "Bereit!",
  "En attente de": "Warten auf",
  "est prêt.": "ist bereit.",
- "Les monuments restent cachés tant que tu ne les as pas photographiés.": "Die Monumente bleiben verborgen, bis Sie sie fotografiert haben."
+ "Les monuments restent cachés tant que tu ne les as pas photographiés.": "Die Monumente bleiben verborgen, bis Sie sie fotografiert haben.",
+ "Voir où c'est sur Google Maps": "Auf Google Maps ansehen, wo es ist",
+ "Photo : Wikipédia": "Foto: Wikipedia"
 });

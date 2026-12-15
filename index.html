@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css?v=4">
 </head>
 <body data-screen="scr-home">
 
@@ -147,7 +147,8 @@
   <div class="intro" id="intro" hidden>
     <div class="intro-card">
       <span class="intro-tag" id="intro-tag"></span>
-      <img class="intro-photo" id="intro-photo" alt="" width="640" height="400" hidden>
+      <img class="intro-photo" id="intro-photo" alt="" width="640" height="400" referrerpolicy="no-referrer" hidden>
+      <small class="intro-credit" id="intro-credit" hidden>Photo : Wikipédia</small>
       <h2 id="intro-name" translate="no"></h2>
       <p class="intro-city" id="intro-city" translate="no"></p>
       <p class="intro-story" id="intro-story" translate="no"></p>
@@ -167,6 +168,7 @@
     <div class="res-photos" id="res-photos"></div>
     <div class="res-score" id="res-score"></div>
     <p class="res-story" id="res-story" translate="no"></p>
+    <p class="res-where" id="res-where"></p>
     <div class="res-actions">
       <button class="m-btn primary big" id="btn-next" type="button">Monument suivant</button>
       <button class="m-btn ghost" id="btn-home" type="button">Accueil</button>
@@ -177,10 +179,10 @@
 
 <div class="loading" id="loading" hidden><div class="spinner"></div><p id="loading-text">Chargement…</p></div>
 
-<script src="i18n.js?v=3"></script>
-<script src="core.js?v=3" defer></script>
-<script src="data.js?v=3" defer></script>
-<script src="net.js?v=3" defer></script>
-<script src="game.js?v=3" defer></script>
+<script src="i18n.js?v=4"></script>
+<script src="core.js?v=4" defer></script>
+<script src="data.js?v=4" defer></script>
+<script src="net.js?v=4" defer></script>
+<script src="game.js?v=4" defer></script>
 </body>
 </html>

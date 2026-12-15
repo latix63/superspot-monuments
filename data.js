@@ -7,11 +7,48 @@
 //  Textes en français et en anglais ; les autres langues affichent l'anglais.
 // =====================================================================
 (function (root) {
+  // wiki : article Wikipédia (anglais, ou « fr: » pour le français) dont la photo principale illustre la fiche
   const M = (id, cc, lat, lng, r, w, h, nameFr, nameEn, cityFr, cityEn, storyFr, storyEn, hintsFr, hintsEn) => ({
     id, cc, lat, lng, r, w, h,
     name: { fr: nameFr, en: nameEn }, city: { fr: cityFr, en: cityEn },
     story: { fr: storyFr, en: storyEn }, hints: { fr: hintsFr, en: hintsEn },
   });
+  const WIKI = {
+    "pont-valentre": "Pont Valentré",
+    "gros-horloge": "Gros Horloge",
+    "tour-saint-jacques": "Saint-Jacques Tower",
+    "maison-carree": "Maison Carrée",
+    "la-rochelle-towers": "fr:Tour Saint-Nicolas (La Rochelle)",
+    "manneken-pis": "Manneken Pis",
+    "magere-brug": "Magere Brug",
+    "holstentor": "Holstentor",
+    "porta-nigra": "Porta Nigra",
+    "clifton-bridge": "Clifton Suspension Bridge",
+    "angel-north": "Angel of the North",
+    "kelpies": "The Kelpies",
+    "scott-monument": "Scott Monument",
+    "torre-oro": "Torre del Oro",
+    "segovia-aqueduct": "Aqueduct of Segovia",
+    "casa-batllo": "Casa Batlló",
+    "belem-tower": "Belém Tower",
+    "santa-justa": "Santa Justa Lift",
+    "mole-antonelliana": "Mole Antonelliana",
+    "ponte-vecchio": "Ponte Vecchio",
+    "dancing-house": "Dancing House",
+    "little-mermaid": "The Little Mermaid (statue)",
+    "hundertwasserhaus": "Hundertwasserhaus",
+    "flatiron": "Flatiron Building",
+    "cloud-gate": "Cloud Gate",
+    "fremont-troll": "Fremont Troll",
+    "flinders-station": "Flinders Street railway station",
+    "kaminarimon": "Kaminarimon",
+    "merlion": "Merlion",
+    "galata-tower": "Galata Tower",
+    "obelisco-ba": "Obelisco de Buenos Aires",
+    "angel-independencia": "Angel of Independence",
+    "dubai-frame": "Dubai Frame",
+    "selaron-steps": "Selarón Steps"
+  };
   const MONUMENTS = [
     M('pont-valentre', 'fr', 44.44500, 1.43167, 500, 140, 40, 'Pont Valentré', 'Valentré Bridge', 'Cahors', 'Cahors',
       'Ce pont fortifié du XIVe siècle a mis près de 70 ans à être construit. La légende dit que l\'architecte a signé un pacte avec le diable ; un petit diable sculpté s\'accroche encore à la tour centrale.',
@@ -184,6 +221,7 @@
       ['Il est dans le centre, entre les quartiers de Lapa et de Santa Teresa.', 'Un escalier couvert de carreaux colorés, près d\'un vieil aqueduc blanc.', 'Rua Joaquim Silva, au pied de l\'escalier.'],
       ['It is downtown, between the Lapa and Santa Teresa districts.', 'A staircase covered in colorful tiles, near an old white aqueduct.', 'Rua Joaquim Silva, at the foot of the steps.']),
   ];
+  for (const m of MONUMENTS) m.wiki = WIKI[m.id];
   if (typeof module !== 'undefined' && module.exports) module.exports = MONUMENTS;
   else root.MONUMENTS = MONUMENTS;
 })(typeof window !== 'undefined' ? window : globalThis);
