@@ -223,8 +223,7 @@ body:not([data-screen=scr-game]) .toast { position: fixed; }
 }
 input.m-name {
   height: 42px; text-align: center; font-weight: 800; letter-spacing: .08em;
-  color: #161616; border: 3px double #272727; background: linear-gradient(#fff, #dddfe4);
-  box-shadow: 0 0 0 1px #ffffff66;
+  color: #161616; border: none; background: linear-gradient(#fff, #dddfe4);
 }
 .m-name::placeholder { color: #4a4b50; }
 .m-card, .m-panel, .m-dex, .intro-card {
