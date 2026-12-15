@@ -58,13 +58,13 @@
   // ou plus tôt si l'un des joueurs en demande un (il arrive alors chez les deux).
   const HINTS = [
     { at: 0, type: 'text', i: 0 },
-    { at: 60, type: 'text', i: 1 },
-    { at: 120, type: 'distance' },
-    { at: 180, type: 'text', i: 2 },
-    { at: 240, type: 'compass' },
-    { at: 330, type: 'zone' },
+    { at: 120, type: 'text', i: 1 },
+    { at: 240, type: 'distance' },
+    { at: 360, type: 'text', i: 2 },
+    { at: 480, type: 'compass' },
+    { at: 600, type: 'zone' },
   ];
-  const ROUND_MS = 10 * 60 * 1000;
+  const ROUND_MS = 15 * 60 * 1000; // indices toutes les 2 min, fin de manche à 15 min
   function hintsUnlocked(elapsedMs, asked = 0) {
     const byTime = HINTS.filter((h) => h.at * 1000 <= elapsedMs).length;
     return clamp(Math.max(byTime, 1 + (asked | 0)), 1, HINTS.length);
@@ -77,7 +77,7 @@
 
   // Points en solo : 5000 si trouvé tout de suite, la moitié vers 4 min, moins 250 par indice demandé
   function soloPoints(ms, asked = 0) {
-    const base = 5000 * Math.exp(-Math.max(0, ms) / 346000);
+    const base = 5000 * Math.exp(-Math.max(0, ms) / 520000); // moitié des points vers 6 min
     return Math.max(0, Math.round(base - 250 * (asked | 0)));
   }
 
