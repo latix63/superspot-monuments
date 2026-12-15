@@ -155,6 +155,7 @@ function initHome() {
   $('#btn-story').addEventListener('click', () => showIntro(false));
   $('#btn-intro').addEventListener('click', onIntroClose);
   $('#btn-quit').addEventListener('click', quitGame);
+  $('#btn-intro-quit').addEventListener('click', quitGame);
   $('#hints h3').addEventListener('click', () => $('#hints').classList.toggle('collapsed'));
   if (matchMedia('(max-width: 720px)').matches) $('#hints').classList.add('collapsed');
   bindMinimap();
@@ -523,7 +524,12 @@ function roundTimeout() {
 }
 function stopRound() { S.over = true; clearInterval(S.tick); $('#intro').hidden = true; }
 function quitGame() {
-  if (S.duel) { if (confirm(tr('Quitter le duel ? Ton adversaire gagnera les manches restantes.'))) leaveDuel(true); return; }
+  if (S.duel) {
+    // Adversaire parti ou injoignable : on sort tout de suite, sans question.
+    const d = S.duel, gone = d.opp.left || !d.opp.name || Date.now() - (d.opp.seen || 0) > 20000;
+    if (gone || confirm(tr('Quitter le duel ? Ton adversaire gagnera les manches restantes.'))) leaveDuel(true);
+    return;
+  }
   stopRound();
   store.del(SOLO_KEY);
   goHome();

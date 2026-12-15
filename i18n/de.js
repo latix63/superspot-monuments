@@ -40,6 +40,7 @@ I18N_SET({
  "Zoomer": "Hineinzoomen",
  "Prendre la photo (Espace)": "Foto aufnehmen (Leertaste)",
  "Quitter": "Verlassen",
+ "Quitter la partie": "Spiel verlassen",
  "Indice :": "Hinweis:",
  "C'est parti !": "Los geht's!",
  "Monument suivant": "Nächstes Monument",

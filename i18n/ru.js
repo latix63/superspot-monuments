@@ -40,6 +40,7 @@ I18N_SET({
  "Zoomer": "Приблизить",
  "Prendre la photo (Espace)": "Сделать фото (Пробел)",
  "Quitter": "Выйти",
+ "Quitter la partie": "Выйти из игры",
  "Indice :": "Подсказка:",
  "C'est parti !": "Поехали!",
  "Monument suivant": "Следующий памятник",
