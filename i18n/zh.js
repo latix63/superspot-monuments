@@ -135,5 +135,7 @@ I18N_SET({
  "Prêt !": "准备好了！",
  "En attente de": "等待",
  "est prêt.": "已准备好。",
- "Les monuments restent cachés tant que tu ne les as pas photographiés.": "在你拍下之前，地标会一直隐藏。"
+ "Les monuments restent cachés tant que tu ne les as pas photographiés.": "在你拍下之前，地标会一直隐藏。",
+ "Voir où c'est sur Google Maps": "在 Google 地图上查看位置",
+ "Photo : Wikipédia": "图片：维基百科"
 });

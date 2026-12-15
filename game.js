@@ -303,7 +303,24 @@ async function findSpawn(m, diff) {
   throw new Error(tr('Pas de point de départ Street View trouvé autour de ce monument. Réessaie.'));
 }
 
-// Photo du monument pour la fiche du début : une vue Street View proche, tournée vers lui
+// Photo du monument pour la fiche du début : d'abord la photo principale de son article Wikipédia
+// (bien cadrée), sinon une vue Street View proche (voir findMonumentView)
+const wikiPhotos = new Map();
+function wikiPhoto(m) {
+  if (!m.wiki) return Promise.resolve(null);
+  if (wikiPhotos.has(m.id)) return wikiPhotos.get(m.id);
+  const [lang, title] = m.wiki.startsWith('fr:') ? ['fr', m.wiki.slice(3)] : ['en', m.wiki];
+  const url = `https://${lang}.wikipedia.org/w/api.php?action=query&prop=pageimages&piprop=thumbnail&pithumbsize=900&redirects=1&format=json&origin=*&titles=${encodeURIComponent(title)}`;
+  const ctl = new AbortController();
+  setTimeout(() => ctl.abort(), 6000);
+  const job = fetch(url, { signal: ctl.signal }).then((r) => r.json()).then((j) => {
+    const page = Object.values((j.query && j.query.pages) || {})[0];
+    return (page && page.thumbnail && page.thumbnail.source) || null;
+  }).catch(() => null);
+  wikiPhotos.set(m.id, job);
+  return job;
+}
+// Photo de secours : une vue Street View proche, tournée vers lui
 async function findMonumentView(m) {
   const src = google.maps.StreetViewSource;
   for (const radius of [Math.min(80, m.r), Math.min(250, m.r), m.r * 0.8]) {
@@ -315,7 +332,7 @@ async function findMonumentView(m) {
       const dist = Math.max(MON.distance(pos, m), 15);
       const deg = (x) => (x * 180) / Math.PI;
       const fov = Math.max(35, Math.min(100, 2 * deg(Math.atan((Math.max(m.w, m.h) * 0.65) / dist))));
-      const pitch = Math.max(0, Math.min(35, deg(Math.atan((m.h * 0.45) / dist))));
+      const pitch = Math.max(0, Math.min(20, deg(Math.atan((m.h * 0.3) / dist))));
       return { pano: loc.pano, h: Math.round(MON.bearing(pos, m)), p: Math.round(pitch), fov: Math.round(fov) };
     } catch (e) {
       if (!String((e && (e.code || e.status)) || e).includes('ZERO_RESULTS')) return null;
@@ -360,9 +377,16 @@ function showIntro(first) {
   $('#intro-city').textContent = mText(m, 'city');
   $('#intro-story').textContent = mText(m, 'story');
   $('#intro-hint').textContent = mText(m, 'hints')[0];
-  const img = $('#intro-photo');
-  img.hidden = !S.pic;
-  if (S.pic) { img.src = staticUrl(S.pic); img.alt = mText(m, 'name'); }
+  const img = $('#intro-photo'), credit = $('#intro-credit');
+  img.hidden = true;
+  credit.hidden = true;
+  img.alt = mText(m, 'name');
+  const shownFor = m.id;
+  wikiPhoto(m).then((src) => {
+    if (!S.m || S.m.id !== shownFor) return;
+    if (src) { img.src = src; img.hidden = false; credit.hidden = false; }
+    else if (S.pic) { img.src = staticUrl(S.pic); img.hidden = false; }
+  });
   $('#intro').hidden = false;
   renderIntroWait();
 }
@@ -495,6 +519,9 @@ function photoHtml(found, label) {
   return `<figure><img src="${esc(staticUrl(found.shot))}" alt="" width="640" height="400"><figcaption>${esc(label)} · <b>${MON.fmtClock(found.ms)}</b></figcaption></figure>`;
 }
 function mapsLink(m) { return `https://www.google.com/maps/search/?api=1&query=${m.lat},${m.lng}`; }
+function renderWhere(m) {
+  $('#res-where').innerHTML = `<a class="m-btn" href="${mapsLink(m)}" target="_blank" rel="noopener">📍 ${esc(tr('Voir où c\'est sur Google Maps'))}</a>`;
+}
 function saveBest(m, ms) {
   const best = store.get(BEST_KEY) || {};
   const isBest = !best[m.id] || ms < best[m.id];
@@ -544,6 +571,7 @@ function soloEnd(found) {
     $('#res-score').innerHTML = '';
   }
   $('#res-story').textContent = mText(m, 'story');
+  renderWhere(m);
   $('#btn-next').textContent = tr('Monument suivant');
   $('#btn-next').hidden = false;
   $('#btn-next').disabled = false;
@@ -868,6 +896,7 @@ function renderDuelResult() {
   if (last) final = `<p class="res-final">${esc(tr(sc.my > sc.opp ? 'Tu remportes le duel !' : sc.my < sc.opp ? 'Ton adversaire remporte le duel.' : 'Égalité parfaite !'))}</p>`;
   $('#res-score').innerHTML = `${final}<span>${esc(S.name)}</span> <b>${sc.my} – ${sc.opp}</b> <span>${esc(oppName)}</span>`;
   $('#res-story').textContent = mText(m, 'story');
+  renderWhere(m);
   const host1 = d.role === 'host';
   $('#btn-next').hidden = !last && !host1;
   $('#btn-next').disabled = !!d.launching;

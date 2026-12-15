@@ -70,6 +70,7 @@ for (const m of MONUMENTS) {
   ids.add(m.id);
   assert.ok(Math.abs(m.lat) <= 90 && Math.abs(m.lng) <= 180 && m.r > 0 && m.w > 0 && m.h > 0, `${m.id} : coordonnées`);
   assert.ok(/^[a-z]{2}$/.test(m.cc), `${m.id} : pays`);
+  assert.ok(typeof m.wiki === 'string' && m.wiki.length > 2, `${m.id} : article Wikipédia pour la photo`);
   for (const l of ['fr', 'en']) {
     for (const k of ['name', 'city', 'story']) assert.ok(m[k][l], `${m.id} : ${k}.${l}`);
     assert.equal(m.hints[l].length, 3, `${m.id} : 3 indices en ${l}`);
