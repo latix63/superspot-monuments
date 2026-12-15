@@ -40,6 +40,7 @@ I18N_SET({
  "Zoomer": "放大",
  "Prendre la photo (Espace)": "拍照（空格键）",
  "Quitter": "退出",
+ "Quitter la partie": "退出游戏",
  "Indice :": "线索：",
  "C'est parti !": "出发！",
  "Monument suivant": "下一座地标",

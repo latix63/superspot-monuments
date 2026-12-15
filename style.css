@@ -192,3 +192,5 @@ body:not([data-screen=scr-game]) .toast { position: fixed; }
 .res-map { width: 100%; height: min(380px, 50vh); border-radius: 12px; overflow: hidden; margin: 14px 0 8px; border: 1px solid var(--line); }
 .res-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 16px; color: var(--muted); font-size: .9rem; }
 .res-legend i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+.intro-quit { display: block; margin: 12px auto 0; background: none; border: 0; color: var(--muted); font: inherit; font-size: .9rem; text-decoration: underline; cursor: pointer; }
+.intro-quit:hover { color: var(--text, #fff); }
