@@ -85,25 +85,66 @@ function checkIdentity() {
 }
 // Monuments photographiés : regroupés par pays (drapeau), cachés et floutés tant qu'ils ne sont pas découverts
 const countryName = (cc) => { try { return new Intl.DisplayNames([window.LANG || 'fr'], { type: 'region' }).of(cc.toUpperCase()); } catch (e) { return cc.toUpperCase(); } };
+function dexCard(m, best) {
+  const country = esc(countryName(m.cc));
+  const flag = `<img data-cc="${esc(m.cc)}" src="${flagUrl(m.cc)}" alt="${country}" title="${country}" width="26" height="19">`;
+  if (!best[m.id]) {
+    return `<div class="dex-item hidden-mon">${flag}<span class="dex-blur" aria-hidden="true"></span></div>`;
+  }
+  return `<div class="dex-item got">${flag}<span>${esc(mText(m, 'name'))}<small>${esc(mText(m, 'city'))}</small></span><b>${MON.fmtClock(best[m.id])}</b></div>`;
+}
+
+function renderCollection() {
+  const best = store.get(BEST_KEY) || {};
+  const status = $('#dex-status').value, country = $('#dex-country').value;
+  const items = MONUMENTS.filter(m => (!country || country === m.cc) &&
+    (status === 'all' || !!best[m.id] === (status === 'found')));
+  items.sort((a,b) => Number(!!best[b.id]) - Number(!!best[a.id]) ||
+    countryName(a.cc).localeCompare(countryName(b.cc), window.LOC || 'fr'));
+  $('#dex-grid').innerHTML = items.map(m => dexCard(m, best)).join('') ||
+    `<p>${esc(tr('Aucun monument pour ces filtres.'))}</p>`;
+}
+
 function renderDex() {
   const best = store.get(BEST_KEY) || {};
-  const groups = new Map();
-  for (const m of MONUMENTS) { if (!groups.has(m.cc)) groups.set(m.cc, []); groups.get(m.cc).push(m); }
-  const list = [...groups.entries()].sort((a, b) => countryName(a[0]).localeCompare(countryName(b[0]), window.LOC || 'fr'));
-  $('#dex-grid').innerHTML = list.map(([cc, ms]) => {
-    const got = ms.filter((m) => best[m.id]).length;
-    const items = ms.map((m) => {
-      const b = best[m.id];
-      if (!b) return '<div class="dex-item hidden-mon" aria-label="?"><span class="dex-blur">??????????</span></div>';
-      return `<div class="dex-item got" title="${esc(mText(m, 'city'))}"><span>${esc(mText(m, 'name'))}</span><b>${MON.fmtClock(b)}</b></div>`;
-    }).join('');
-    return `<div class="dex-country"><h3><img src="${flagUrl(cc)}" alt="" width="24" height="18" loading="lazy"><span>${esc(countryName(cc))}</span><b>${got}/${ms.length}</b></h3><div class="dex-items">${items}</div></div>`;
-  }).join('');
-  const count = MONUMENTS.filter((m) => best[m.id]).length;
-  $('#dex-count').textContent = `${count}/${MONUMENTS.length}`;
+  // Les records sont insérés à la première découverte. Améliorer un temps ne change pas cet ordre.
+  const found = Object.keys(best).reverse().map(byId).filter(m => m && best[m.id]);
+  $('#discoveries').innerHTML = found.slice(0, 3).map(m => dexCard(m, best)).join('') ||
+    `<p>${esc(tr('Photographie ton premier monument pour commencer ta collection.'))}</p>`;
+  $('#dex-count').textContent = $('#dex-total').textContent = `${found.length}/${MONUMENTS.length}`;
   $('#dex-progress').max = MONUMENTS.length;
-  $('#dex-progress').value = count;
+  $('#dex-progress').value = found.length;
+  if ($('#monudex').open) renderCollection();
 }
+
+function initCollection() {
+  const dialog = $('#monudex');
+  for (const grid of [$('#discoveries'), $('#dex-grid')]) {
+    grid.addEventListener('error', ({ target }) => {
+      if (!target.matches('img[data-cc]')) return;
+      const fallback = document.createElement('abbr');
+      fallback.title = target.alt;
+      fallback.textContent = target.dataset.cc.toUpperCase();
+      target.replaceWith(fallback);
+    }, true);
+  }
+  const countries = [...new Set(MONUMENTS.map(m => m.cc))];
+  countries.sort((a,b) => countryName(a).localeCompare(countryName(b), window.LOC || 'fr'));
+  for (const cc of countries) $('#dex-country').add(new Option(countryName(cc), cc));
+  function refresh() {
+    renderCollection();
+    $('#dex-grid').scrollTop = 0;
+  }
+  $('#dex-status').onchange = $('#dex-country').onchange = refresh;
+  $('#open-dex').onclick = $('#all-dex').onclick = () => {
+    $('#dex-country').value = '';
+    $('#dex-status').value = 'all';
+    dialog.showModal();
+    refresh();
+  };
+  $('#close-dex').onclick = () => dialog.close();
+}
+
 function renderResume() {
   const d = loadDuel(), s = loadSolo();
   const box = $('#m-resume');
@@ -115,6 +156,7 @@ function renderResume() {
 function initHome() {
   $('#m-name').value = localStorage.getItem(NAME_STORAGE) || '';
   readIdentity();
+  initCollection();
   renderDex();
   renderResume();
   $('#m-name').addEventListener('change', readIdentity);
