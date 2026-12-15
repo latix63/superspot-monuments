@@ -42,6 +42,14 @@ assert.equal(MON.nextHintIn(9e9), null);
 assert.ok(MON.soloPoints(0) === 5000 && MON.soloPoints(60000) > MON.soloPoints(120000));
 assert.equal(MON.soloPoints(0, 2), 4500);
 
+// ---- trajet ----
+const longPath = Array.from({ length: 1000 }, (_, i) => [48 + i / 1e4, 2]);
+const short = MON.simplifyPath(longPath, 120);
+assert.equal(short.length, 120);
+assert.deepEqual(short[0], longPath[0]);
+assert.deepEqual(short[119], longPath[999], 'garde le dernier point');
+assert.ok(Math.abs(MON.pathLength(longPath) - 11100) < 200, 'longueur du trajet ≈ 11 km');
+
 // ---- départ ----
 let seed = 1; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 for (const m of MONUMENTS) for (const diff of ['easy', 'normal', 'hard']) {

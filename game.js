@@ -211,7 +211,7 @@ function initPano() {
     if (S.povFrame) return;
     S.povFrame = requestAnimationFrame(() => { S.povFrame = 0; updateCompass(); });
   });
-  S.pano.addListener('position_changed', () => { updateMarker(); renderHints(); });
+  S.pano.addListener('position_changed', () => { updateMarker(); renderHints(); recordPath(); });
   initMinimap();
 }
 
@@ -282,6 +282,20 @@ function updateMarker() {
   S.marker.setPosition(p);
   S.map.panTo(p);
 }
+// Trajet de la manche (pour la carte de fin) : un point à chaque déplacement, une fois le chrono lancé
+function recordPath() {
+  if (!S.startAt || S.over || !S.path) return;
+  const p = panoPos();
+  if (!p) return;
+  const pt = [Math.round(p.lat * 1e5) / 1e5, Math.round(p.lng * 1e5) / 1e5];
+  const last = S.path[S.path.length - 1];
+  if (last && last[0] === pt[0] && last[1] === pt[1]) return;
+  // position aberrante (vue pas encore chargée) : on ne la trace pas
+  if (MON.distance(p, S.m) > 30000) return;
+  S.path.push(pt);
+  if (S.path.length > 3000) S.path = MON.simplifyPath(S.path, 2000);
+  if (S.duel) S.duel.path[S.duel.round] = S.path;
+}
 function zoomBy(d) { if (S.pano) S.pano.setZoom(Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, S.pano.getZoom() + d))); }
 
 // Point de départ : une vue Google Street View avec au moins une rue, assez loin du monument
@@ -344,8 +358,8 @@ async function findMonumentView(m) {
 // ---------------------------------------------------------------------
 //  Manche (commune au solo et au duel)
 // ---------------------------------------------------------------------
-async function openRound({ m, spawn, pic = null, startAt, asked = 0, req = 0, found = null, view = null, tag = '' }) {
-  S.m = m; S.spawn = spawn; S.pic = pic; S.startAt = startAt; S.asked = asked; S.req = req; S.found = found; S.over = false;
+async function openRound({ m, spawn, pic = null, path = null, startAt, asked = 0, req = 0, found = null, view = null, tag = '' }) {
+  S.m = m; S.spawn = spawn; S.pic = pic; S.path = path || [[spawn.lat, spawn.lng]]; S.startAt = startAt; S.asked = asked; S.req = req; S.found = found; S.over = false;
   show('scr-game');
   loading(true, tr('Arrivée sur place…'));
   await loadMaps(S.key);
@@ -522,6 +536,35 @@ function mapsLink(m) { return `https://www.google.com/maps/search/?api=1&query=$
 function renderWhere(m) {
   $('#res-where').innerHTML = `<a class="m-btn" href="${mapsLink(m)}" target="_blank" rel="noopener">📍 ${esc(tr('Voir où c\'est sur Google Maps'))}</a>`;
 }
+// Carte de fin : départ, monument et trajet de chaque joueur
+let resMap = null, resLayers = [];
+function renderResultMap(m, spawn, lines) {
+  const box = $('#res-map');
+  if (!window.google || !google.maps || !spawn) { box.hidden = true; return; }
+  box.hidden = false;
+  if (!resMap) resMap = new google.maps.Map(box, { disableDefaultUI: true, zoomControl: true, clickableIcons: false, gestureHandling: 'greedy' });
+  resLayers.forEach((l) => l.setMap(null));
+  resLayers = [];
+  const bounds = new google.maps.LatLngBounds();
+  const start = { lat: spawn.lat, lng: spawn.lng }, goal = { lat: m.lat, lng: m.lng };
+  bounds.extend(start); bounds.extend(goal);
+  for (const { path, color } of lines) {
+    if (!path || path.length < 1) continue;
+    const pts = path.map(([lat, lng]) => ({ lat, lng }));
+    pts.forEach((p) => bounds.extend(p));
+    resLayers.push(new google.maps.Polyline({ map: resMap, path: [start, ...pts], strokeColor: color, strokeOpacity: 0.9, strokeWeight: 4, clickable: false }));
+  }
+  const dot = (pos, color, label, title) => new google.maps.Marker({
+    map: resMap, position: pos, title, clickable: false,
+    label: { text: label, color: '#111', fontWeight: '700' },
+    icon: { path: google.maps.SymbolPath.CIRCLE, scale: 11, fillColor: color, fillOpacity: 1, strokeColor: '#fff', strokeWeight: 2 },
+  });
+  resLayers.push(dot(start, '#3ecf6e', 'D', tr('Départ')));
+  resLayers.push(dot(goal, '#ffc43d', '★', mText(m, 'name')));
+  resMap.fitBounds(bounds, 40);
+  $('#res-legend').innerHTML = [`<span><i style="background:#3ecf6e"></i>${esc(tr('Départ'))}</span>`, `<span><i style="background:#ffc43d"></i>${esc(mText(m, 'name'))}</span>`]
+    .concat(lines.filter((l) => l.path && l.path.length).map((l) => `<span><i style="background:${l.color}"></i>${esc(l.name)} · ${fmtDist(MON.pathLength(l.path))}</span>`)).join('');
+}
 function saveBest(m, ms) {
   const best = store.get(BEST_KEY) || {};
   const isBest = !best[m.id] || ms < best[m.id];
@@ -572,6 +615,7 @@ function soloEnd(found) {
   }
   $('#res-story').textContent = mText(m, 'story');
   renderWhere(m);
+  renderResultMap(m, S.spawn, [{ path: S.path, color: '#e10600', name: S.name }]);
   $('#btn-next').textContent = tr('Monument suivant');
   $('#btn-next').hidden = false;
   $('#btn-next').disabled = false;
@@ -590,7 +634,7 @@ async function resumeSolo(s) {
   if (!checkIdentity()) return;
   S.duel = null; S.mode = 'solo'; S.solo = { diff: s.diff };
   try {
-    await openRound({ m: byId(s.m), spawn: s.spawn, pic: s.pic || null, startAt: s.startAt || 0, asked: s.asked, req: s.req, view: s.view, tag: tr('Solo') });
+    await openRound({ m: byId(s.m), spawn: s.spawn, pic: s.pic || null, path: s.path || null, startAt: s.startAt || 0, asked: s.asked, req: s.req, view: s.view, tag: tr('Solo') });
     toast('Partie reprise là où tu l\'avais laissée.');
   } catch (e) { homeError(e.message || String(e)); }
 }
@@ -601,7 +645,7 @@ function viewNow() {
 }
 function saveAll() {
   if (S.mode === 'solo' && !S.over && S.m && document.body.dataset.screen === 'scr-game') {
-    store.set(SOLO_KEY, { m: S.m.id, diff: S.solo.diff, spawn: S.spawn, pic: S.pic, startAt: S.startAt || 0, asked: S.asked, req: S.req, view: S.startAt ? viewNow() : null, t: Date.now() });
+    store.set(SOLO_KEY, { m: S.m.id, diff: S.solo.diff, spawn: S.spawn, pic: S.pic, path: MON.simplifyPath(S.path, 1500), startAt: S.startAt || 0, asked: S.asked, req: S.req, view: S.startAt ? viewNow() : null, t: Date.now() });
   } else if (S.duel) saveDuel();
 }
 
@@ -623,8 +667,8 @@ function newDuel(role, code, id) {
     round: 0,                // manche en cours (1…), 0 = salle d'attente
     startAt: {},             // r → début local de la manche
     synced: {},              // r → horloge calée sur celle de l'hôte
-    found: {}, asked: {}, timeout: {}, ready: {},
-    opp: { name: '', found: {}, asked: {}, ready: {}, seen: 0, left: false },
+    found: {}, asked: {}, timeout: {}, ready: {}, path: {},
+    opp: { name: '', found: {}, asked: {}, ready: {}, path: {}, seen: 0, left: false },
     hb: 0, launching: false,
   };
 }
@@ -713,6 +757,10 @@ function onDuelMsg(m) {
   if (m.name) d.opp.name = String(m.name).slice(0, 16);
   if (m.t === 'found' && m.r && m.found) mergeFound(m.r, m.found);
   if (m.t === 'hint' && m.r) mergeAsked(m.r, m.n);
+  if (m.t === 'path' && m.r && Array.isArray(m.p)) {
+    d.opp.path[m.r] = m.p.filter((x) => Array.isArray(x) && x.length === 2 && x.every(Number.isFinite)).slice(0, 200);
+    if (m.r === d.round && document.body.dataset.screen === 'scr-result') renderDuelResult();
+  }
   if (m.t === 'st') {
     for (const [r, f] of Object.entries(m.found || {})) mergeFound(+r, f);
     for (const [r, n] of Object.entries(m.asked || {})) mergeAsked(+r, n);
@@ -816,7 +864,7 @@ async function playDuelRound(r) {
   const done = d.found[r] || d.opp.found[r] || d.timeout[r] || (d.startAt[r] && Date.now() - d.startAt[r] >= MON.ROUND_MS);
   const view = d.view && d.view.r === r ? d.view : null;
   try {
-    await openRound({ m: byId(x.m), spawn: x.spawn, pic: x.pic || null, startAt: d.startAt[r] || 0, asked: Math.max(d.asked[r] || 0, d.opp.asked[r] || 0), found: d.found[r] || null, view, tag: `${tr('Duel')} · ${tr('manche')} ${r}/${d.cfg.rounds}` });
+    await openRound({ m: byId(x.m), spawn: x.spawn, pic: x.pic || null, path: d.path[r] || null, startAt: d.startAt[r] || 0, asked: Math.max(d.asked[r] || 0, d.opp.asked[r] || 0), found: d.found[r] || null, view, tag: `${tr('Duel')} · ${tr('manche')} ${r}/${d.cfg.rounds}` });
   } catch (e) { toast(e.message || String(e), 4000); }
   $('#hud-round').textContent = `${tr('Manche')} ${r}/${d.cfg.rounds}`;
   $('#hud-opp').hidden = false;
@@ -853,6 +901,9 @@ function duelFound(found) {
 }
 function endDuelRound() {
   stopRound();
+  const d = S.duel;
+  d.path[d.round] = S.path;
+  d.net.send({ t: 'path', r: d.round, p: MON.simplifyPath(S.path, 120) }, true);
   saveDuel();
   renderDuelResult();
   show('scr-result');
@@ -897,6 +948,10 @@ function renderDuelResult() {
   $('#res-score').innerHTML = `${final}<span>${esc(S.name)}</span> <b>${sc.my} – ${sc.opp}</b> <span>${esc(oppName)}</span>`;
   $('#res-story').textContent = mText(m, 'story');
   renderWhere(m);
+  renderResultMap(m, S.spawn, [
+    { path: d.path[r] || S.path, color: '#e10600', name: S.name },
+    { path: d.opp.path[r], color: '#2f7dff', name: oppName },
+  ]);
   const host1 = d.role === 'host';
   $('#btn-next').hidden = !last && !host1;
   $('#btn-next').disabled = !!d.launching;
@@ -922,7 +977,7 @@ function saveDuel() {
   if (v) d.view = { ...v, r: d.round };
   store.set(DUEL_KEY, {
     code: d.code, role: d.role, id: d.id, oppName: d.opp.name, cfg: d.cfg, rounds: d.rounds, order: d.order, round: d.round,
-    startAt: d.startAt, synced: d.synced, found: d.found, asked: d.asked, timeout: d.timeout, ready: d.ready, oppFound: d.opp.found, oppAsked: d.opp.asked, oppReady: d.opp.ready,
+    startAt: d.startAt, synced: d.synced, found: d.found, asked: d.asked, timeout: d.timeout, ready: d.ready, path: Object.fromEntries(Object.entries(d.path).map(([k, v]) => [k, MON.simplifyPath(v, 800)])), oppPath: d.opp.path, oppFound: d.opp.found, oppAsked: d.opp.asked, oppReady: d.opp.ready,
     view: d.view, t: Date.now(),
   });
 }
@@ -934,8 +989,8 @@ async function rejoinDuel(s) {
   if (!checkIdentity()) return;
   leaveDuel(false);
   const d = newDuel(s.role, s.code, s.id);
-  Object.assign(d, { cfg: s.cfg, rounds: s.rounds || [], order: s.order, startAt: s.startAt || {}, synced: s.synced || {}, found: s.found || {}, asked: s.asked || {}, timeout: s.timeout || {}, ready: s.ready || {}, view: s.view });
-  Object.assign(d.opp, { name: s.oppName || '', found: s.oppFound || {}, asked: s.oppAsked || {}, ready: s.oppReady || {}, seen: Date.now() });
+  Object.assign(d, { cfg: s.cfg, rounds: s.rounds || [], order: s.order, startAt: s.startAt || {}, synced: s.synced || {}, found: s.found || {}, asked: s.asked || {}, timeout: s.timeout || {}, ready: s.ready || {}, path: s.path || {}, view: s.view });
+  Object.assign(d.opp, { name: s.oppName || '', found: s.oppFound || {}, asked: s.oppAsked || {}, ready: s.oppReady || {}, path: s.oppPath || {}, seen: Date.now() });
   S.duel = d;
   S.mode = 'duel';
   connectDuel(d);

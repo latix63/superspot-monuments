@@ -137,5 +137,6 @@ I18N_SET({
  "est prêt.": "is ready.",
  "Les monuments restent cachés tant que tu ne les as pas photographiés.": "Monuments stay hidden until you have photographed them.",
  "Voir où c'est sur Google Maps": "See where it is on Google Maps",
- "Photo : Wikipédia": "Photo: Wikipedia"
+ "Photo : Wikipédia": "Photo: Wikipedia",
+ "Départ": "Start"
 });

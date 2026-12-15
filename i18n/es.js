@@ -137,5 +137,6 @@ I18N_SET({
  "est prêt.": "está listo.",
  "Les monuments restent cachés tant que tu ne les as pas photographiés.": "Los monumentos permanecen ocultos hasta que los fotografíes.",
  "Voir où c'est sur Google Maps": "Ver dónde está en Google Maps",
- "Photo : Wikipédia": "Foto: Wikipedia"
+ "Photo : Wikipédia": "Foto: Wikipedia",
+ "Départ": "Salida"
 });
