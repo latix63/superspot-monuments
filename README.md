@@ -19,6 +19,7 @@ un monument est tiré au sort, tu lis un petit bout de son histoire et un indice
   indice précis à 6 min, flèche sur la boussole à 8 min, zone sur la mini-carte à 10 min ; fin de manche à 15 min.
   « Indice maintenant » en débloque un tout de suite (pour les deux en duel, −250 points en solo).
 - La fiche du début montre une photo Street View du monument.
+- Fin de manche : carte avec le départ, le monument et le trajet de chaque joueur, et lien vers Google Maps.
 - Mini-carte identique à SuperSpot, mais sans aucun texte (routes et eau seulement) : en bas à droite, flèche rouge orientée comme la vue, + / −, s'agrandit au survol, bouton pour l'épingler.
 - Duel en direct (1, 3 ou 5 manches) : même monument et même départ ; le premier qui le photographie gagne la manche. F5 : on revient dans la partie.
 

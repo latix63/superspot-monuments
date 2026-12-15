@@ -118,6 +118,21 @@
     return { center: destination(m, rnd() * 360, rnd() * radius * 0.6), radius };
   }
 
+  // Trajet du joueur : au plus `max` points (le premier et le dernier toujours gardés), pour l'envoyer à l'adversaire
+  function simplifyPath(pts, max = 120) {
+    if (!Array.isArray(pts) || pts.length <= max) return (pts || []).slice();
+    const out = [];
+    const step = (pts.length - 1) / (max - 1);
+    for (let i = 0; i < max; i++) out.push(pts[Math.round(i * step)]);
+    return out;
+  }
+  // Longueur d'un trajet [[lat, lng], …] en mètres
+  function pathLength(pts) {
+    let d = 0;
+    for (let i = 1; i < (pts || []).length; i++) d += distance({ lat: pts[i - 1][0], lng: pts[i - 1][1] }, { lat: pts[i][0], lng: pts[i][1] });
+    return d;
+  }
+
   const fmtDist = (mtr) => (mtr >= 1000 ? `${(Math.round(mtr / 100) / 10).toString().replace('.', ',')} km` : `${Math.round(mtr / 10) * 10} m`);
   const fmtClock = (ms) => { const s = Math.floor(Math.max(0, ms) / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
@@ -126,7 +141,7 @@
 
   const MON = {
     distance, bearing, destination, angleGap, zoomToFov, checkPhoto, HINTS, ROUND_MS, hintsUnlocked, nextHintIn,
-    soloPoints, spawnCandidate, spawnOk, roundWinner, scores, drawMonuments, zoneCircle, fmtDist, fmtClock, txt,
+    soloPoints, simplifyPath, pathLength, spawnCandidate, spawnOk, roundWinner, scores, drawMonuments, zoneCircle, fmtDist, fmtClock, txt,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = MON;
   else root.MON = MON;

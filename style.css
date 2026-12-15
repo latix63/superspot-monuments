@@ -189,3 +189,6 @@ body:not([data-screen=scr-game]) .toast { position: fixed; }
 .intro-credit { display: block; text-align: right; color: var(--muted); font-size: .72rem; margin-bottom: 10px; }
 .res-where { margin: 12px 0; }
 .res-where a { display: inline-block; text-decoration: none; color: var(--text); }
+.res-map { width: 100%; height: min(380px, 50vh); border-radius: 12px; overflow: hidden; margin: 14px 0 8px; border: 1px solid var(--line); }
+.res-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 16px; color: var(--muted); font-size: .9rem; }
+.res-legend i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
