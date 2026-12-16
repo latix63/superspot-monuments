@@ -1076,7 +1076,7 @@ const MISSIONS=[
 {"k":"tram","name":"un tramway ou son arrêt","osm":["railway","tram_stop"],"what":"a tram or a clearly marked tram stop","level":3},
 {"k":"ferry","name":"un embarcadère","osm":["amenity","ferry_terminal"],"what":"an outdoor ferry landing or clearly marked ferry terminal entrance","level":3},
 {"k":"panneau","name":"un panneau de circulation","street":1,"what":"a clearly visible road traffic sign","level":1},
-{"k":"passage","name":"un passage piéton","street":1,"what":"a marked pedestrian crossing on the road","level":1},
+{"k":"passage","name":"un passage piéton","street":1,"what":"a pedestrian crossing marked on the road, including zebra stripes, two parallel rows of white rectangular dashed blocks delimiting a pedestrian crossing corridor, or other locally recognised pedestrian crossing markings. Look for a corridor connecting sidewalks, curb ramps or pedestrian signals. Do not confuse an isolated stop line, lane divider or bicycle-only crossing with a pedestrian crossing","level":1},
 {"k":"lampadaire","name":"un lampadaire public","street":1,"what":"a street lamp on a public street","level":1},
 {"k":"velo","name":"un vélo stationné","street":1,"what":"a clearly visible parked bicycle","level":1},
 {"k":"banc","name":"un banc public","street":1,"what":"a public bench on a sidewalk or in a public area","level":1},
@@ -1284,7 +1284,9 @@ let missionPreferredModel=MISSION_MODELS[0];
 async function askGemini(img,m){
  const started=performance.now();
  const key=geminiKey();let last;
- const prompt=m.monument?`Inspect only the pixels of this Street View photograph. Is the actual monument ${m.what} clearly visible and recognisable in the photograph? Require distinctive visible architectural or sculptural features of this exact monument, not merely nearby streets, buildings, vehicles, signs, maps or its name. Reject if hidden, off-frame, too small to identify, or uncertain. Do not infer visibility from location. JSON only: {"ok":boolean,"confidence":number 0 to 1,"seen":"French, max 5 words"}.`:`Street View photo. Is ${m.what} clearly visible and recognisable? Reject ambiguous evidence. JSON only: {"ok":boolean,"confidence":number 0 to 1,"seen":"French, max 5 words"}.`;
+ const country=String(S.m?.cc||'').toUpperCase();
+ const localContext=country?` Country context: ${country}. Accept local variations in road markings, sign shapes, colours, language and storefront design; do not require French conventions. Location is context, not proof.`:'';
+ const prompt=m.monument?`Inspect only the pixels of this Street View photograph. Is the actual monument ${m.what} clearly visible and recognisable in the photograph? Require distinctive visible architectural or sculptural features of this exact monument, not merely nearby streets, buildings, vehicles, signs, maps or its name. Reject if hidden, off-frame, too small to identify, or uncertain. Do not infer visibility from location. JSON only: {"ok":boolean,"confidence":number 0 to 1,"seen":"French, max 5 words"}.`:`Street View photo. Is ${m.what} clearly visible and recognisable?${localContext} Reject ambiguous evidence. JSON only: {"ok":boolean,"confidence":number 0 to 1,"seen":"French, max 5 words"}.`;
  for(const model of [missionPreferredModel,...MISSION_MODELS.filter(x=>x!==missionPreferredModel)]){
   try{
    const res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`,{method:'POST',referrerPolicy:'no-referrer-when-downgrade',headers:{'Content-Type':'application/json'},
