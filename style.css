@@ -1142,3 +1142,6 @@ button.mon-detail-thumb:focus-visible { outline:2px solid var(--gold); outline-o
 
 /* v58 — alignement dynamique des bords inférieurs sur ordinateur */
 @media(min-width:721px){.hud-left>#hunt-mission{margin-top:var(--hunt-align-gap,20px)}}
+
+/* v59 — changer la mission depuis les indices */
+#hints>#hunt-mission-skip{width:100%;margin-top:8px;font-size:.8rem}#hints>#hunt-mission-skip[hidden]{display:none}
