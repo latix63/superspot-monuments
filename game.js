@@ -1166,21 +1166,28 @@ function huntMissionRank(m,j,cc,used){
  const level=j<2?1:j<4?2:3;
  return -Math.abs(huntMissionLevel(m)-level)*4+(HUNT_REGIONAL[cc]||[]).includes(m.k)*3-(m.car?4:0)-(used.some(c=>MISSIONS[c.k]?.car)&&m.car?8:0);
 }
-async function nearbyHuntPlaces(origin){
+let huntPlacesCache=null;
+async function nearbyHuntPlaces(origin,signal){
+ const cached=huntPlacesCache,round=S.huntRoundToken;
+ if(cached&&cached.round===round&&Date.now()-cached.at<60000&&MON.distance(origin,cached.origin)<150)
+  return cached.places.filter(p=>MON.distance(origin,p)<=850&&MON.distance(origin,p)>=25);
  const a='(around:850,'+origin.lat.toFixed(5)+','+origin.lng.toFixed(5)+')';
  const cc=String(S.m?.cc||'').toUpperCase();
  const relevant=MISSIONS.filter(x=>x.osm&&huntMissionAllowed(x,cc));
  const q='[out:json][timeout:8];('+relevant.map(x=>'nwr'+a+'["'+x.osm[0]+'"~"(^|;)('+x.osm[1]+')(;|$)"];').join('')+');out center 160;';
- const data=await fetch(OVERPASS[0],{method:'POST',body:new URLSearchParams({data:q}),signal:AbortSignal.timeout(11000)}).then(r=>{if(!r.ok)throw Error('OSM');return r.json();});
- return (data.elements||[]).map(e=>{
+ const data=await fetch(OVERPASS[0],{method:'POST',body:new URLSearchParams({data:q}),signal:AbortSignal.any([signal,AbortSignal.timeout(4500)])}).then(r=>{if(!r.ok)throw Error('OSM');return r.json();});
+ const places=(data.elements||[]).map(e=>{
   const t=e.tags||{},lat=e.lat??e.center?.lat,lng=e.lon??e.center?.lon;
   const matches=MISSIONS.map((x,k)=>({x,k})).filter(({x})=>x.osm&&huntMissionAllowed(x,cc)&&new RegExp('(^|;)('+x.osm[1]+')(;|$)').test(t[x.osm[0]]||''));
   const k=(matches.find(({x})=>x.countries)||matches[0])?.k??-1;
   if(t.indoor==='yes'||t.level||t.room||t.airport||t.aeroway||t.access==='private'||t.access==='no'||t.location==='underground'||/airport|aéroport|aeroporto|terminal|shopping mall/i.test([t.name,t['addr:place'],t['addr:street']].join(' ')))return null;
   return {lat,lng,k};
- }).filter(p=>p&&Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&p.k>=0&&MON.distance(origin,p)<=850&&MON.distance(origin,p)>=25);
+ }).filter(p=>p&&Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&p.k>=0);
+ if(round===S.huntRoundToken&&!signal.aborted)huntPlacesCache={round,at:Date.now(),origin,places};
+ return places.filter(p=>MON.distance(origin,p)<=850&&MON.distance(origin,p)>=25);
 }
-async function verifyHuntPlace(p){
+async function verifyHuntPlace(p,signal){
+ if(signal.aborted)return null;
  const src=google.maps.StreetViewSource;
  const {data}=await S.sv.getPanorama({location:{lat:p.lat,lng:p.lng},radius:35,sources:[src.GOOGLE,src.OUTDOOR].filter(Boolean),preference:google.maps.StreetViewPreference.NEAREST});
  const loc=data?.location;
@@ -1188,29 +1195,43 @@ async function verifyHuntPlace(p){
  const ll={lat:loc.latLng.lat(),lng:loc.latLng.lng()};
  if(MON.distance(ll,p)>35)return null;
  const shot={pano:loc.pano,h:MON.bearing(ll,p),p:0,fov:90};
- const proof=await askGemini(await shotBase64(shot),{...MISSIONS[p.k],what:MISSIONS[p.k].what+' directly visible from this outdoor street panorama; reject indoor, airport terminal, mall interiors or ambiguous distant signs'});
+ if(signal.aborted)return null;
+ const proof=await askGemini(await shotBase64(shot,signal),{...MISSIONS[p.k],what:MISSIONS[p.k].what+' directly visible from this outdoor street panorama; reject indoor, airport terminal, mall interiors or ambiguous distant signs'},signal);
  if(!proof.ok)return null;
  return {...ll,k:p.k,pano:loc.pano,z:1,verified:true};
+}
+function firstVerifiedHuntPlace(shortlist,ctl){
+ return new Promise(resolve=>{
+  let remaining=shortlist.length,settled=false;
+  const finish=value=>{if(settled)return;settled=true;ctl.signal.removeEventListener('abort',cancel);resolve(value);};
+  const cancel=()=>finish(null);
+  if(ctl.signal.aborted||!remaining){finish(null);return;}
+  ctl.signal.addEventListener('abort',cancel,{once:true});
+  for(const p of shortlist)verifyHuntPlace(p,ctl.signal).then(result=>{
+   if(result&&!settled&&!ctl.signal.aborted){finish(result);ctl.abort();return;}
+   if(--remaining===0)finish(null);
+  }).catch(()=>{if(--remaining===0)finish(null);});
+ });
 }
 function ensureHuntMission(){
  if(!huntActive()||!S.startAt||S.over||document.body.dataset.screen!=='scr-game'||S.huntSearch||S.missionBusy)return;
  const j=nextHuntIndex();if(j<0||huntMissions()[j])return;
- const origin=panoPos();if(!origin)return;
+ const origin=livePanoPos();if(!origin)return;
  const slots=S.localHuntClues,round=S.huntRoundToken;
  const active=()=>S.huntRoundToken===round&&S.localHuntClues===slots&&!S.over&&huntActive()&&document.body.dataset.screen==='scr-game';
- const job={};S.huntSearch=job;renderMission();
+ const ctl=new AbortController(),job={ctl};S.huntSearch=job;renderMission();
+ const deadline=setTimeout(()=>ctl.abort(),8500);
  (async()=>{
   let next=null;
   const used=slots.filter(Boolean),excluded=S.huntSkippedKinds?.get(j)||new Set(),cc=String(S.m?.cc||'').toUpperCase();
   const rank=k=>huntMissionRank(MISSIONS[k],j,cc,used);
   try{
-   const places=await nearbyHuntPlaces(origin);
+   const places=await nearbyHuntPlaces(origin,ctl.signal);
    const candidates=places.filter(p=>!excluded.has(p.k)&&MON.distance(p,S.m)>=90&&!used.some(c=>c.z&&MON.distance(c,p)<70)).sort((a,b)=>rank(b.k)-rank(a.k)||MON.distance(origin,a)-MON.distance(origin,b));
    const different=candidates.filter(p=>!used.some(c=>c.k===p.k));
-   for(const p of [...different,...candidates.filter(p=>!different.includes(p))].slice(0,3)){
-    if(!active())return;
-    try{next=await verifyHuntPlace(p);if(next)break;}catch(e){if(e.status===403||e.status===429)break;}
-   }
+   const ordered=[...different,...candidates.filter(p=>!different.includes(p))];
+   const shortlist=[];for(const p of ordered){if(!shortlist.some(q=>q.k===p.k)){shortlist.push(p);if(shortlist.length===2)break;}}
+   if(active()&&shortlist.length&&!ctl.signal.aborted)next=await firstVerifiedHuntPlace(shortlist,ctl);
   }catch(e){console.warn('Recherche de mission locale',e);}
   if(!active())return;
   if(!next){
@@ -1225,7 +1246,7 @@ function ensureHuntMission(){
    next={lat:origin.lat,lng:origin.lng,k,z:0,pano:'',verified:false};
   }
   slots[j]=next;S.huntSearch=null;renderMission();updateHuntMap();saveAll();
- })().finally(()=>{if(S.huntSearch===job){S.huntSearch=null;if(active())renderMission();}});
+ })().finally(()=>{clearTimeout(deadline);ctl.abort();if(S.huntSearch===job){S.huntSearch=null;if(active())renderMission();}});
 }
 function geminiKey(){return localStorage.getItem('superspot.geminiKey')||S.key;}
 function renderMission(){
@@ -1274,8 +1295,8 @@ function rewardText(){
  if(!h||r>MON.HINTS.length+1)return '';
  return h.type==='text'?'« '+mText(S.m,'hints')[h.i]+' »':h.type==='distance'?'la distance jusqu’au monument':h.type==='compass'?'la direction du monument sur la boussole':'la zone du monument sur ta carte';
 }
-async function shotBase64(shot){
- const res=await fetch(staticUrl(shot),{referrerPolicy:'no-referrer-when-downgrade',signal:AbortSignal.timeout(8000)});
+async function shotBase64(shot,signal){
+ const res=await fetch(staticUrl(shot),{referrerPolicy:'no-referrer-when-downgrade',signal:signal?AbortSignal.any([signal,AbortSignal.timeout(5000)]):AbortSignal.timeout(8000)});
  if(!res.ok)throw new Error('image '+res.status);
  const b=await res.blob();
  return await new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=ko;r.readAsDataURL(b);});
@@ -1296,16 +1317,17 @@ function missionLocalContext(m,location){
  const rule=groups.find(([keys])=>keys.includes(m.k))?.[1]||'';
  return ' Location context: '+(country||'unknown')+(city?', '+city:'')+'.'+base+rule;
 }
-async function askGemini(img,m){
+async function askGemini(img,m,signal){
  const started=performance.now();
  const key=geminiKey();let last;
  const localContext=missionLocalContext(m,S.m);
  const prompt=m.monument?`Inspect only the pixels of this Street View photograph. Is the actual monument ${m.what} clearly visible and recognisable in the photograph? Require distinctive visible architectural or sculptural features of this exact monument, not merely nearby streets, buildings, vehicles, signs, maps or its name. Reject if hidden, off-frame, too small to identify, or uncertain. Do not infer visibility from location. JSON only: {"ok":boolean,"confidence":number 0 to 1,"seen":"French, max 5 words"}.`:`Street View photo. Is ${m.what} clearly visible and recognisable?${localContext} Reject ambiguous evidence. JSON only: {"ok":boolean,"confidence":number 0 to 1,"seen":"French, max 5 words"}.`;
  for(const model of [missionPreferredModel,...MISSION_MODELS.filter(x=>x!==missionPreferredModel)]){
+  if(signal?.aborted)throw Error('Scan cancelled');
   try{
    const res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`,{method:'POST',referrerPolicy:'no-referrer-when-downgrade',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({contents:[{parts:[{text:prompt},{inline_data:{mime_type:'image/jpeg',data:img}}]}],generationConfig:{responseMimeType:'application/json',maxOutputTokens:256,thinkingConfig:{thinkingLevel:'MINIMAL'},candidateCount:1}}),
-    signal:AbortSignal.timeout?AbortSignal.timeout(10000):undefined});
+    signal:signal?AbortSignal.any([signal,AbortSignal.timeout(5000)]):AbortSignal.timeout(10000)});
    const data=await res.json().catch(()=>({}));
    if(!res.ok||data.error){const e=new Error(data.error?.message||res.statusText);e.status=res.status;throw e;}
    const txt=(data.candidates?.[0]?.content?.parts||[]).filter(p=>!p.thought).map(p=>p.text||'').join('');
@@ -1486,6 +1508,7 @@ function initHome() {
   setInterval(saveAll, 2000);
 }
 function goHome() {
+  S.huntSearch?.ctl?.abort();
   $('#hunt-active-popup').hidden=true;clearTimeout(S.huntActiveT);$('#hunt-mission').hidden=true;
   S.huntRoundToken=null;S.huntSearch=null;
   $('#hint-photo-wrap').hidden=true; S.targetPreview=null;
@@ -1968,7 +1991,7 @@ function roundTimeout() {
   if (S.over) return;
   if (S.duel) { S.duel.timeout[S.duel.round] = true; endDuelRound(); } else soloEnd(null);
 }
-function stopRound() { S.huntRoundToken=null;S.huntSearch=null; $('#hunt-active-popup').hidden=true;clearTimeout(S.huntActiveT); $('#hint-photo-wrap').hidden=true; S.targetPreview=null; $('#hunt-mission').hidden=true;$('#hunt-pop').hidden=true; ambient(null); if(S.witnessZone){S.witnessZone.setMap(null);S.witnessZone=null;} if($('#case-street-dialog').open)$('#case-street-dialog').close(); if($('#case-dialog').open)$('#case-dialog').close(); S.over = true; clearInterval(S.tick); $('#intro').hidden = true; }
+function stopRound() { S.huntSearch?.ctl?.abort(); S.huntRoundToken=null;S.huntSearch=null; $('#hunt-active-popup').hidden=true;clearTimeout(S.huntActiveT); $('#hint-photo-wrap').hidden=true; S.targetPreview=null; $('#hunt-mission').hidden=true;$('#hunt-pop').hidden=true; ambient(null); if(S.witnessZone){S.witnessZone.setMap(null);S.witnessZone=null;} if($('#case-street-dialog').open)$('#case-street-dialog').close(); if($('#case-dialog').open)$('#case-dialog').close(); S.over = true; clearInterval(S.tick); $('#intro').hidden = true; }
 function quitGame() {
   if (S.duel) {
     // Adversaire parti ou injoignable : on sort tout de suite, sans question.
