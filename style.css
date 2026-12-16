@@ -956,3 +956,14 @@ button.mon-detail-thumb:focus-visible { outline:2px solid var(--gold); outline-o
 @media(max-width:720px){.hud-top>.hud-left{grid-column:1/-1;width:100%;display:block}.hud-left>.hud-mon{width:max-content;max-width:100%}.hud-left>#hint-photo-wrap{position:absolute;top:calc(100% + 6px);left:0;width:104px}.hud-left #hint-photo-btn img{height:64px}.quit-key{display:none}}
 @media(min-width:561px) and (max-width:720px) and (max-height:580px){.hud-top>.hud-left{grid-column:auto}.hud-left>#hint-photo-wrap{width:96px}}
 @media(pointer:coarse){.quit-key{display:none}}
+
+/* v43 : chasse aux indices et choix du temps */
+#hunt-points{color:#ffc43d;font-weight:800;font-size:1.35rem;margin:6px 0}
+#hunt-cooldown{font-size:.77rem;color:#c6bdab;margin:4px 0 8px}
+.hunt-cooldown-track{height:5px;border-radius:4px;background:#ffffff20;margin-top:5px;overflow:hidden}.hunt-cooldown-track i{display:block;height:100%;background:#ffc43d;transition:width .5s linear}
+#btn-hint:disabled{opacity:.55;cursor:not-allowed}
+#hint-list .locked-hint{color:#aaa;font-size:.8rem}#hint-list .locked-hint span{filter:blur(4px);user-select:none}
+#hunt-mission-list{padding:0;margin:6px 0 8px;list-style:none}#hunt-mission-list li{padding:3px 4px;color:#bbb;font-size:.8rem}#hunt-mission-list li.active{color:#ffc43d;font-weight:700}#hunt-mission-list li.done{color:#83d9a1}
+#hunt-active-popup{position:absolute;z-index:20;top:17%;left:50%;transform:translateX(-50%);max-width:85vw;width:max-content;padding:12px 20px;background:#191611ef;color:#ffd47c;border:1px solid #ffc43d;border-radius:10px;box-shadow:0 12px 30px #0008;font-weight:700;text-align:center;animation:hunt-mission-enter .25s ease-out}
+@keyframes hunt-mission-enter{from{opacity:0;transform:translate(-50%,-10px)}to{opacity:1;transform:translate(-50%,0)}}
+@media(prefers-reduced-motion:reduce){#hunt-active-popup{animation:none}.hunt-cooldown-track i{transition:none}}
