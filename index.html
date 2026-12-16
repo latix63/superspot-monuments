@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="style.css?v=17">
+  <link rel="stylesheet" href="style.css?v=18">
 </head>
 <body data-screen="scr-home">
 
@@ -66,18 +66,20 @@
       </section>
     </div>
 
-    <details class="m-key" id="m-key-box">
-      <summary><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="5"/><path d="m12 11 8-8m-4 4 3 3m-1-5 3 3"/></svg>Clé API Google Maps <span id="m-key-state"></span></summary>
-      <p>Le jeu utilise Google Street View. C'est la même clé que dans SuperSpot : si tu l'as déjà enregistrée là-bas, il n'y a rien à faire.</p>
-      <input id="m-key" type="password" placeholder="AIza…" autocomplete="off" aria-label="Clé API Google Maps">
-      <button class="m-btn" id="btn-key" type="button">Enregistrer</button>
-    </details>
-    <p class="m-error" id="home-error"></p>
+    <div class="home-extras">
+      <details class="m-key" id="m-key-box">
+        <summary><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="5"/><path d="m12 11 8-8m-4 4 3 3m-1-5 3 3"/></svg>Clé API Google Maps <span id="m-key-state"></span></summary>
+        <p>Le jeu utilise Google Street View. C'est la même clé que dans SuperSpot : si tu l'as déjà enregistrée là-bas, il n'y a rien à faire.</p>
+        <input id="m-key" type="password" placeholder="AIza…" autocomplete="off" aria-label="Clé API Google Maps">
+        <button class="m-btn" id="btn-key" type="button">Enregistrer</button>
+      </details>
+      <p class="m-error" id="home-error"></p>
 
-    <section class="m-dex">
-      <h2>Tes dernières découvertes <button class="m-btn" id="all-dex" type="button" aria-haspopup="dialog">Tout voir →</button></h2>
-      <div id="discoveries" translate="no"></div>
-    </section>
+      <section class="m-dex">
+        <h2>Tes dernières découvertes <button class="m-btn" id="all-dex" type="button" aria-haspopup="dialog">Tout voir →</button></h2>
+        <div id="discoveries" translate="no"></div>
+      </section>
+    </div>
   </main>
 </section>
 
@@ -250,7 +252,7 @@
 <script src="core.js?v=7" defer></script>
 <script src="data.js?v=7" defer></script>
 <script src="net.js?v=7" defer></script>
-<script src="game.js?v=17" defer></script>
+<script src="game.js?v=18" defer></script>
 <script src="sync.js?v=10" defer></script>
 </body>
 </html>
