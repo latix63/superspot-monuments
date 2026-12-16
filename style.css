@@ -537,3 +537,17 @@ button.dex-item.got:hover, button.dex-item.got:focus-visible { border-color: var
 #favorite-monument-detail { width:100%; min-width:0; }
 #favorite-monument-detail[aria-pressed="true"] { color:var(--gold); border-color:var(--gold); }
 .dex-favorite-star { color:var(--gold); font-style:normal; }
+
+/* MonuDex : visionneuse de la photo, sans recadrage */
+button.mon-detail-thumb { position:relative; padding:0; border:0; width:100%; min-width:0; color:inherit; }
+button.mon-detail-thumb:not(:disabled) { cursor:zoom-in; }
+button.mon-detail-thumb:focus-visible { outline:2px solid var(--gold); outline-offset:3px; }
+.mon-detail-thumb .mon-zoom-icon { position:absolute; bottom:5px; right:5px; padding:2px 6px; border-radius:4px; background:#08090bc9; color:#fff; font-size:1rem; line-height:1.2; }
+.mon-detail-thumb:disabled .mon-zoom-icon { display:none; }
+#mon-photo-preview { position:fixed; inset:0; width:100%; height:100%; max-width:none; max-height:none; margin:0; padding:24px; border:0; background:transparent; color:var(--text); overflow:auto; box-sizing:border-box; }
+#mon-photo-preview[open] { display:grid; place-items:center; }
+#mon-photo-preview::backdrop { background:rgba(0,0,0,.92); }
+.mon-photo-frame { position:relative; display:grid; justify-items:center; gap:10px; max-width:100%; }
+#mon-photo-large { display:block; max-width:min(1100px,calc(100vw - 48px)); max-height:calc(100dvh - 110px); width:auto; height:auto; object-fit:contain; border-radius:8px; }
+#mon-photo-close { position:absolute; top:8px; right:8px; width:40px; height:40px; padding:0; font-size:1.65rem; line-height:1; background:#17191eeb; }
+#mon-photo-title { text-align:center; margin:0; font:700 1.15rem var(--display); }
