@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="style.css?v=22">
+  <link rel="stylesheet" href="style.css?v=23">
 </head>
 <body data-screen="scr-home">
 
@@ -98,6 +98,12 @@
     </div>
   </header>
   <div id="dex-grid" translate="no" tabindex="0"></div>
+</dialog>
+
+<dialog id="monument-detail" aria-labelledby="monument-detail-title">
+  <h2 id="monument-detail-title" class="mon-detail-sr" translate="no"></h2>
+  <div id="monument-detail-body" translate="no"></div>
+  <footer><button type="button" class="m-btn primary" id="close-monument-detail" autofocus>Fermer</button></footer>
 </dialog>
 
 <!-- ============ SALLE D'ATTENTE ============ -->
@@ -252,7 +258,7 @@
 <script src="core.js?v=7" defer></script>
 <script src="data.js?v=7" defer></script>
 <script src="net.js?v=7" defer></script>
-<script src="game.js?v=21" defer></script>
+<script src="game.js?v=22" defer></script>
 <script src="sync.js?v=10" defer></script>
 </body>
 </html>
