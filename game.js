@@ -402,7 +402,7 @@ async function startLot(checkAll=false) {
       catch(e){lotLog(r.id,{[d]:'échec : '+e.message});if(!checkAll)throw e;}
     }
     if(checkAll)return;
-    store.del(SOLO_KEY);store.del(DUEL_KEY);S.duel=null;S.mode='solo';S.solo={diff,testId:r.id};
+    store.del(SOLO_KEY);store.del(DUEL_KEY);S.duel=null;S.mode='solo';S.solo={diff,testId:r.id,unlimited:$('#lot-time').value==='unlimited'};
     $('#lot-dialog').close();
     await openRound({m,spawn,pic,startAt:0,tag:'TEST LOT 01 — '+r.rarity});
   }catch(e){if($('#lot-dialog').open)$('#lot-status').textContent=e.message||String(e);else homeError(e.message||String(e));}
@@ -989,7 +989,7 @@ function caseNewspaper(found,total,g){
 //  Codage dans S.huntFound : 100+j mission j réussie, 200+j mission j passée.
 // =====================================================================
 const huntActive=()=>S.mode==='solo'?!!S.solo?.hunt:S.mode==='duel'&&!!S.duel?.cfg.hunt;
-const MISSION_N=4,MISSION_R=170,MISSION_MODELS=['gemini-3.5-flash-lite','gemini-3.1-flash-lite','gemini-3.6-flash'];
+const MISSION_N=4,MISSION_R=170,MISSION_MODELS=['gemini-3.5-flash-lite','gemini-3.1-flash-lite'];
 const MISSIONS=[
  {k:'boulangerie',name:'une boulangerie',osm:['shop','bakery|pastry'],what:'a bakery or pastry shop (boulangerie, pâtisserie, panadería, bakery…)'},
  {k:'pharmacie',name:'une pharmacie',osm:['amenity','pharmacy'],what:'a pharmacy or drugstore (green cross, farmacia, apotheke, drugstore…)'},
@@ -1008,11 +1008,26 @@ const huntMissions=()=>(S.spawn?.clues||[]).slice(0,MISSION_N);
 const missionsDone=()=>huntFound().filter(i=>i>=100&&i<200).map(i=>i-100);
 const huntScore=()=>missionsDone().length;
 // Récompenses : missions réussies + indices achetés. La 1re est la photo du monument.
-const huntRewards=()=>missionsDone().length+(S.asked||0);
-const huntPhotoOn=()=>!huntActive()||huntRewards()>=1;
+const HUNT_COOLDOWN=60000, HUNT_COST=250;
+const unlimitedTime=()=>S.duel?!!S.duel.cfg.unlimited:!!S.solo?.unlimited;
+const huntPoints=()=>Math.max(0,2000-(S.asked||0)*HUNT_COST);
+const huntRewards=()=>missionsDone().length?missionsDone().length+(S.asked||0):0;
+const huntWait=()=>Math.max(0,HUNT_COOLDOWN-(elapsed()-(S.huntLastHint||0)));
+const canBuyHunt=()=>missionsDone().length>0&&huntWait()===0&&huntPoints()>=HUNT_COST&&hintCount()<MON.HINTS.length;
+function renderHuntControls(){
+ const on=huntActive();
+ $('#hunt-points').hidden=!on;$('#hunt-cooldown').hidden=!on;
+ if(!on){$('#btn-hint').disabled=false;return;}
+ $('#hunt-points').textContent=huntPoints().toLocaleString('fr-FR')+' pts';
+ const wait=huntWait(),btn=$('#btn-hint');
+ btn.disabled=!canBuyHunt();
+ $('#hunt-cooldown-text').textContent=!missionsDone().length?'Valide une mission pour débloquer les indices':wait?'⌛ '+MON.fmtClock(wait+999):'Indice disponible';
+ $('#hunt-cooldown-fill').style.width=(missionsDone().length?100*(1-wait/HUNT_COOLDOWN):0)+'%';
+}
+const huntPhotoOn=()=>!huntActive()||missionsDone().length>=1;
 // Nombre d'indices visibles : le premier est donné au départ, puis une récompense = l'indice suivant
 function hintCount(){
- if(huntActive())return Math.min(MON.HINTS.length,1+Math.max(0,huntRewards()-1));
+ if(huntActive())return Math.min(MON.HINTS.length,Math.max(0,huntRewards()-1));
  return MON.hintsUnlocked(hintEl(),S.asked);
 }
 async function overpass(q){
@@ -1070,6 +1085,9 @@ function renderMission(){
  el.hidden=!on;if(!on)return;
  const done=missionsDone().length,total=huntMissions().length;
  el.classList.toggle('busy',!!S.missionBusy);
+ $('#hunt-mission-list').innerHTML=huntMissions().map((c,j)=>`<li class="${missionsDone().includes(j)?'done':m?.j===j?'active':''}">${missionsDone().includes(j)?'✓':m?.j===j?'●':'○'} ${esc(MISSIONS[c.k%MISSIONS.length].name)}</li>`).join('');
+ const missionKey=m?String(m.j):'';
+ if(S.huntPopupKey!==missionKey){S.huntPopupKey=missionKey;if(m){const pop=$('#hunt-active-popup');pop.textContent='Mission '+(done+1)+'/'+total+' · Photographier '+m.name;pop.hidden=false;clearTimeout(S.huntActiveT);S.huntActiveT=setTimeout(()=>pop.hidden=true,4500);}}
  $('#hunt-mission-text').innerHTML=m?`📸 <b>Mission ${done+1}/${total}</b> : photographie <b>${esc(m.name)}</b>.`+(m.c.z?' Il y en a dans le <b>cercle doré</b> de ta carte.':' Cherche dans les rues autour de toi.')+(done+(S.asked||0)?'':' Réussis-la pour gagner la photo du monument.'):`📸 Missions réussies : ${done}/${total}`;
  $('#hunt-mission-skip').hidden=!m||!!S.missionBusy||total-done<2;
 }
@@ -1085,10 +1103,11 @@ function updateHuntMap(){
  if(!key)return;
  const rnd=seeded('mz'+m.c.lat+m.c.lng),center=MON.destination(m.c,rnd()*360,rnd()*MISSION_R*.65);
  S.huntCircle=new google.maps.Circle({map:S.map,center,radius:MISSION_R,strokeColor:'#ffc43d',strokeWeight:2,strokeOpacity:.95,fillColor:'#ffc43d',fillOpacity:.12,clickable:false});
+ S.fitZone?.(S.huntCircle);
 }
 function huntResultLine(){
  if(!huntActive()||!S.spawn?.clues)return '';
- return `<p class="hunt-res">📸 ${missionsDone().length} / ${huntMissions().length} missions photo réussies${S.req?` · ${S.req} indice(s) acheté(s)`:''}</p>`;
+ return `<p class="hunt-res">📸 ${missionsDone().length} / ${huntMissions().length} missions photo réussies · ${huntPoints()} pts${S.req?` · ${S.req} indice(s) acheté(s)`:''}</p>`;
 }
 // Photo du monument (Wikipédia, sinon la vue Street View) : première récompense de la chasse
 function huntPhotoSrc(){
@@ -1124,7 +1143,7 @@ async function askGemini(img,m){
    const txt=(data.candidates?.[0]?.content?.parts||[]).filter(p=>!p.thought).map(p=>p.text||'').join('');
    const j=JSON.parse((txt.match(/\{[\s\S]*\}/)||['{}'])[0]);
    return {ok:!!j.ok&&(+j.confidence||0)>=.5,seen:String(j.seen||'').slice(0,80)};
-  }catch(e){last=e;if(e.status===400||e.status===403)break;}
+  }catch(e){last=e;if(e.status===403)break;}
  }
  throw last||new Error('Gemini');
 }
@@ -1140,7 +1159,7 @@ async function tryMission(shot){
   if(S.over||S.m?.id!==round||currentMission()?.j!==m.j)return true;
   $('#toast').classList.remove('on');
   if(ok.ok){
-   huntFound().push(100+m.j);sfx('found');
+   huntFound().push(100+m.j);S.huntLastHint=elapsed();sfx('found');
    const what=rewardText();
    $('#hunt-pop-title').textContent='Mission réussie : '+m.name+' !';
    $('#hunt-pop-text').textContent=(ok.seen?'Gemini a vu : '+ok.seen+'. ':'')+(what?'Tu gagnes '+what+'.':'Tous les indices sont déjà débloqués.');
@@ -1225,6 +1244,7 @@ function initHome() {
   $('#btn-go').addEventListener('click', hostStart);
   $('#btn-lobby-leave').addEventListener('click', () => leaveDuel(true));
   $('#duel-rounds').addEventListener('change', () => { if (S.duel) { S.duel.cfg.rounds = +$('#duel-rounds').value; sendState(true); } });
+  $('#duel-time').addEventListener('change',()=>{if(S.duel){S.duel.cfg.unlimited=$('#duel-time').value==='unlimited';sendState(true);}});
   $('#duel-diff').addEventListener('change', () => { if (S.duel) { S.duel.cfg.diff = $('#duel-diff').value; sendState(true); } });
   // jeu
   $('#btn-shoot').addEventListener('click', shoot);
@@ -1325,9 +1345,9 @@ function initPano() {
 // survol (souris) pour l'agrandir, bouton pour l'épingler en grand.
 function bindMinimap() {
   const box = $('#minimap'), button = $('#btn-minimap-size');
-  let pinned = false, hoverTimer;
+  let pinned = false, hoverTimer, fitTimer; S.zoneFitActive=false;
   function size(big) {
-    clearTimeout(hoverTimer);
+    clearTimeout(hoverTimer); if(!big){S.zoneFitActive=false;clearTimeout(fitTimer);}
     box.classList.toggle('big', big);
     button.setAttribute('aria-pressed', String(pinned));
     button.title = tr(pinned ? 'Réduire la mini-carte' : big ? 'Épingler la carte' : 'Agrandir la mini-carte');
@@ -1341,11 +1361,12 @@ function bindMinimap() {
     if (e.key === 'Escape' && !e.repeat && document.body.dataset.screen === 'scr-game' && !document.querySelector('dialog[open]') && box.classList.contains('big') && $('#intro').hidden) { e.preventDefault(); e.stopImmediatePropagation(); pinned = false; size(false); }
   }, true);
   box.addEventListener('transitionend', (e) => {
-    if (e.target === box && e.propertyName === 'width' && S.map && S.pano && S.pano.getPosition()) S.map.setCenter(S.pano.getPosition());
+    if (e.target === box && e.propertyName === 'width' && !S.zoneFitActive && S.map && S.pano && S.pano.getPosition()) S.map.setCenter(S.pano.getPosition());
   });
   for (const [id, d] of [['#btn-minimap-in', 1], ['#btn-minimap-out', -1]]) {
     $(id).addEventListener('click', (e) => { e.stopPropagation(); if (S.map) S.map.setZoom(Math.max(1, Math.min(21, Math.round(S.map.getZoom()) + d))); });
   }
+  S.fitZone = circle => { if(!circle||!S.map)return; pinned=true;size(true);S.zoneFitActive=true;clearTimeout(fitTimer);fitTimer=setTimeout(()=>{if(!S.zoneFitActive||S.over||document.body.dataset.screen!=='scr-game')return;const b=circle.getBounds();if(b){const p=panoPos();if(p)b.extend(p);google.maps.event.trigger(S.map,'resize');S.map.fitBounds(b,25);}},350); };
   S.resetMinimap = () => { pinned = false; size(false); };
 }
 function initMinimap() {
@@ -1385,7 +1406,7 @@ function updateMarker() {
   const p = panoPos();
   if (!p || !S.marker) return;
   S.marker.setPosition(p);
-  S.map.panTo(p);
+  if(!S.zoneFitActive)S.map.panTo(p);
 }
 // Trajet de la manche (pour la carte de fin) : un point à chaque déplacement, une fois le chrono lancé
 function recordPath() {
@@ -1463,7 +1484,8 @@ async function findMonumentView(m) {
 // ---------------------------------------------------------------------
 //  Manche (commune au solo et au duel)
 // ---------------------------------------------------------------------
-async function openRound({ m, spawn, pic = null, path = null, startAt, asked = 0, req = 0, found = null, view = null, tag = '', caseData=null, huntFound=null }) {
+async function openRound({ m, spawn, pic = null, path = null, startAt, asked = 0, req = 0, found = null, view = null, tag = '', caseData=null, huntFound=null, huntLastHint=0 }) {
+  S.huntLastHint=Number.isFinite(huntLastHint)?huntLastHint:0; S.huntPopupKey=''; $('#hunt-active-popup').hidden=true; clearTimeout(S.huntActiveT);
   S.huntFound=Array.isArray(huntFound)?huntFound.filter(Number.isInteger):[]; if(S.huntCircle){S.huntCircle.setMap(null);S.huntCircle=null;} S.huntCircleKey='';
   S.caseData=Object.assign(newCase(),caseData||{}); $('#case-photo').removeAttribute('src'); delete $('#case-photo').dataset.case; $('#case-message').textContent=''; $('#case-choices').dataset.key='';$('#case-stamp').className='case-stamp'; $('#case-proof-title').textContent='Sélectionne une preuve'; $('#case-proof-text').textContent=''; $('#case-decoded').textContent=''; $('#case-decode').hidden=true;
   $('#lot-feedback').hidden = true;
@@ -1520,7 +1542,7 @@ function showIntro(first) {
   $('#intro-name').textContent = mText(m, 'name');
   $('#intro-city').textContent = mText(m, 'city');
   $('#intro-story').textContent = mText(m, 'story');
-  $('#intro-hint').textContent = mText(m, 'hints')[0] + (huntActive() ? ' — Aucun autre indice ne tombera tout seul. Réussis des missions photo (une pharmacie, une boulangerie… dans le cercle doré de ta carte) : Gemini vérifie ta photo. La première mission réussie te donne la photo du monument, les suivantes les indices.' : '');
+  $('#intro-hint').textContent = mText(m, 'hints')[0] + (huntActive() ? ' — Les indices restent verrouillés avant la première mission. Réussis des missions photo (une pharmacie, une boulangerie… dans le cercle doré de ta carte) : Gemini vérifie ta photo. La première mission réussie te donne la photo du monument, les suivantes les indices.' : '');
   const img = $('#intro-photo'), credit = $('#intro-credit');
   img.hidden = true;
   credit.hidden = true;
@@ -1576,10 +1598,11 @@ function tickRound() {
   updateCaseEncounter();updateAmbient();
   if(caseActive()&&$('#case-dialog').open){if(S.duel)$('#case-opp').textContent='Adversaire : '+(S.duel.opp.investigationProgress?.stage||0)+'/3 déductions';caseLockTick();}
   const el = elapsed();
-  $('#hud-clock').textContent = MON.fmtClock(el);
-  $('#clock-arc').setAttribute('stroke-dashoffset', Math.min(100, 100 * el / MON.ROUND_MS));
+  $('#hud-clock').textContent = unlimitedTime()?'∞':MON.fmtClock(el);
+  renderHuntControls();
+  $('#clock-arc').setAttribute('stroke-dashoffset', unlimitedTime()?0:Math.min(100, 100 * el / MON.ROUND_MS));
   if (!S.startAt) { $('#btn-hint').hidden = true; $('#hint-next').textContent = ''; return; }
-  if(caseActive()&&caseState().stage<3){if(el>=MON.ROUND_MS)roundTimeout();return;}
+  if(caseActive()&&caseState().stage<3){if(!unlimitedTime()&&el>=MON.ROUND_MS)roundTimeout();return;}
   const hel = hintEl();
   const n = hintCount();
   if (n !== S.shownHints) { if (S.shownHints && n > S.shownHints && !huntActive()) toast('Nouvel indice !'); renderHints(); }
@@ -1588,13 +1611,13 @@ function tickRound() {
     const left = MON.HINTS.length - n, total = huntMissions().length;
     $('#hint-next').textContent = left <= 0 ? tr('Tous les indices sont débloqués.') : `📸 ${missionsDone().length}/${total} missions réussies · une mission réussie = un indice`;
     $('#btn-hint').hidden = left <= 0;
-    if (el >= MON.ROUND_MS) roundTimeout();
+    if (!unlimitedTime()&&el >= MON.ROUND_MS) roundTimeout();
     return;
   }
   const next = MON.nextHintIn(hel, S.asked);
   $('#hint-next').textContent = next == null ? tr('Tous les indices sont débloqués.') : `${tr('Prochain indice dans')} ${MON.fmtClock(next * hintScale() + 999)}`;
   $('#btn-hint').hidden = next == null;
-  if ((caseActive() ? hel * CASE_HINT_SCALE : el) >= MON.ROUND_MS) roundTimeout();
+  if (!unlimitedTime()&&(caseActive() ? hel * CASE_HINT_SCALE : el) >= MON.ROUND_MS) roundTimeout();
 }
 // Une seule recherche d'image par manche, aucune révélation avant déblocage.
 function renderTargetPreview() {
@@ -1626,16 +1649,17 @@ function renderHints() {
     if (h.type === 'compass') return `<li class="live">${esc(tr('La flèche rouge de la boussole montre la direction du monument.'))}</li>`;
     return `<li class="live">${esc(tr('Le monument est dans le cercle rouge de la carte.'))}</li>`;
   });
-  $('#hint-list').innerHTML = items.join('');
+  $('#hint-list').innerHTML = items.join('')+(huntActive()?MON.HINTS.slice(n).map((_,i)=>`<li class="locked-hint" aria-label="Indice verrouillé"><span aria-hidden="true">Indice mystérieux à découvrir</span> 🔒</li>`).join(''):'');
+  renderHuntControls();
   const compass = n > MON.HINTS.findIndex((h) => h.type === 'compass');
   $('#compass-target').hidden = !compass;
   const zoneOn = n > MON.HINTS.findIndex((h) => h.type === 'zone');
   if (zoneOn && !S.zone && S.map) {
     const z = MON.zoneCircle(S.m, seeded(S.m.id + S.spawn.pano));
     S.zone = new google.maps.Circle({ map: S.map, center: z.center, radius: z.radius, strokeColor: '#ff3b3b', strokeWeight: 2, fillColor: '#ff3b3b', fillOpacity: 0.12, clickable: false });
-    S.map.setZoom(15);
+    S.map.setZoom(15); S.fitZone?.(S.zone);
   }
-  $('#btn-hint').textContent = huntActive() ? (S.duel ? 'Acheter un indice (pour vous deux)' : 'Acheter un indice (−250 pts)') : tr(S.duel ? 'Indice maintenant (pour vous deux)' : 'Indice maintenant (−250 pts)');
+  $('#btn-hint').textContent = huntActive() ? 'Acheter un indice (−250 pts)' : tr(S.duel ? 'Indice maintenant (pour vous deux)' : 'Indice maintenant (−250 pts)');
   updateCompass();
 }
 // Même cercle chez les deux joueurs : hasard tiré du monument et de l'heure de départ
@@ -1678,13 +1702,13 @@ function updateCompass() {
 function askHint() {
   if (!S.startAt) return;
   const el = hintEl();
-  if (huntActive()) { if (hintCount() >= MON.HINTS.length) return; S.asked = (S.asked || 0) + 1; }
+  if (huntActive()) { if (!canBuyHunt()) return; S.asked = (S.asked || 0) + 1; S.huntLastHint=elapsed(); }
   else {
     if (MON.nextHintIn(el, S.asked) == null) return;
     S.asked = MON.hintsUnlocked(el, S.asked); // le prochain indice tout de suite
   }
   S.req = (S.req || 0) + 1;                   // en solo : 250 points de moins par indice demandé
-  if (S.duel) { S.duel.asked[S.duel.round] = S.asked; S.duel.net.send({ t: 'hint', r: S.duel.round, n: S.asked }, true); }
+  if (S.duel) { S.duel.asked[S.duel.round] = S.asked; if(!huntActive())S.duel.net.send({ t: 'hint', r: S.duel.round, n: S.asked }, true); else sendState(true); }
   renderHints();
   saveAll();
 }
@@ -1721,7 +1745,7 @@ function roundTimeout() {
   if (S.over) return;
   if (S.duel) { S.duel.timeout[S.duel.round] = true; endDuelRound(); } else soloEnd(null);
 }
-function stopRound() { $('#hint-photo-wrap').hidden=true; S.targetPreview=null; $('#hunt-mission').hidden=true;$('#hunt-pop').hidden=true; ambient(null); if(S.witnessZone){S.witnessZone.setMap(null);S.witnessZone=null;} if($('#case-street-dialog').open)$('#case-street-dialog').close(); if($('#case-dialog').open)$('#case-dialog').close(); S.over = true; clearInterval(S.tick); $('#intro').hidden = true; }
+function stopRound() { $('#hunt-active-popup').hidden=true;clearTimeout(S.huntActiveT); $('#hint-photo-wrap').hidden=true; S.targetPreview=null; $('#hunt-mission').hidden=true;$('#hunt-pop').hidden=true; ambient(null); if(S.witnessZone){S.witnessZone.setMap(null);S.witnessZone=null;} if($('#case-street-dialog').open)$('#case-street-dialog').close(); if($('#case-dialog').open)$('#case-dialog').close(); S.over = true; clearInterval(S.tick); $('#intro').hidden = true; }
 function quitGame() {
   if (S.duel) {
     // Adversaire parti ou injoignable : on sort tout de suite, sans question.
@@ -1789,9 +1813,9 @@ function saveBest(m, ms, shot) {
 // ---------------------------------------------------------------------
 //  Solo
 // ---------------------------------------------------------------------
-async function startSolo(diff, investigation=false, hunt=false) {
+async function startSolo(diff, investigation=false, hunt=false, unlimited=$('#solo-time').value==='unlimited') {
   store.del(DUEL_KEY);
-  S.duel = null; S.mode = 'solo'; S.solo = { diff, investigation, hunt }; S.caseData=newCase(); S.huntFound=[];
+  S.duel = null; S.mode = 'solo'; S.solo = { diff, investigation, hunt, unlimited }; S.caseData=newCase(); S.huntFound=[];
   try {
     loading(true, tr('Tirage du monument…'));
     await loadMaps(S.key);
@@ -1822,7 +1846,7 @@ function soloEnd(found) {
   const caseMs = caseReport(found);
   if (huntActive()) { const b = $('#res-case'); b.hidden = false; b.innerHTML = huntResultLine(); }
   if (found) {
-    const pts = MON.soloPoints(caseMs ?? found.ms, S.req);
+    const pts = huntActive()?huntPoints():MON.soloPoints(unlimitedTime()?0:(caseMs ?? found.ms), S.req);
     const best = saveBest(m, found.ms, found.shot);
     $('#res-title').textContent = `${mText(m, 'name')} — ${tr('photographié !')}`;
     $('#res-sub').textContent = `${tr('Temps')} ${MON.fmtClock(found.ms)}${best ? ` · ${tr('nouveau record !')}` : ''}`;
@@ -1845,7 +1869,7 @@ function onNext() {
   if (!S.duel && S.solo?.investigation) { goHome(); return; }
   if (!S.duel && S.solo?.testId) { goHome(); openLot(); return; }
   if (S.duel) { hostNextRound(); return; }
-  startSolo(S.solo ? S.solo.diff : 'normal', false, !!S.solo?.hunt);
+  startSolo(S.solo ? S.solo.diff : 'normal', false, !!S.solo?.hunt, !!S.solo?.unlimited);
 }
 function loadSolo() {
   const s = store.get(SOLO_KEY);
@@ -1853,9 +1877,9 @@ function loadSolo() {
 }
 async function resumeSolo(s) {
   if (!checkIdentity()) return;
-  S.duel = null; S.mode = 'solo'; S.solo = { diff: s.diff, investigation:!!s.investigation, hunt:!!s.hunt }; S.huntFound = Array.isArray(s.huntFound) ? s.huntFound : [];
+  S.duel = null; S.mode = 'solo'; S.solo = { diff: s.diff, investigation:!!s.investigation, hunt:!!s.hunt, unlimited:!!s.unlimited }; S.huntFound = Array.isArray(s.huntFound) ? s.huntFound : [];
   try {
-    await openRound({ m: byId(s.m), spawn: s.spawn, pic: s.pic || null, path: s.path || null, startAt: s.startAt || 0, asked: s.asked, req: s.req, view: s.view, tag: tr('Solo'), caseData:s.caseData, huntFound:s.huntFound });
+    await openRound({ m: byId(s.m), spawn: s.spawn, pic: s.pic || null, path: s.path || null, startAt: s.startAt || 0, asked: s.asked, req: s.req, view: s.view, tag: tr('Solo'), caseData:s.caseData, huntFound:s.huntFound, huntLastHint:s.huntLastHint });
     toast('Partie reprise là où tu l\'avais laissée.');
   } catch (e) { homeError(e.message || String(e)); }
 }
@@ -1866,7 +1890,7 @@ function viewNow() {
 }
 function saveAll() {
   if (S.mode === 'solo' && !S.solo?.testId && !S.over && S.m && document.body.dataset.screen === 'scr-game') {
-    store.set(SOLO_KEY, { m: S.m.id, diff: S.solo.diff, investigation:!!S.solo.investigation, hunt:!!S.solo.hunt, huntFound: S.huntFound || [], caseData:caseActive()?S.caseData:null, spawn: S.spawn, pic: S.pic, path: MON.simplifyPath(S.path, 1500), startAt: S.startAt || 0, asked: S.asked, req: S.req, view: S.startAt ? viewNow() : null, t: Date.now() });
+    store.set(SOLO_KEY, { m: S.m.id, diff: S.solo.diff, investigation:!!S.solo.investigation, hunt:!!S.solo.hunt, unlimited:!!S.solo.unlimited, huntLastHint:S.huntLastHint||0, huntFound: S.huntFound || [], caseData:caseActive()?S.caseData:null, spawn: S.spawn, pic: S.pic, path: MON.simplifyPath(S.path, 1500), startAt: S.startAt || 0, asked: S.asked, req: S.req, view: S.startAt ? viewNow() : null, t: Date.now() });
   } else if (S.duel) saveDuel();
 }
 
@@ -1905,7 +1929,7 @@ function createRoom(investigation=false, hunt=false) {
   S.mode = 'duel';
   S.duel.cfg.investigation=investigation; S.duel.cfg.hunt=hunt; S.duel.cfg.rounds=investigation?1:3;
   $('#duel-rounds').value = investigation?'1':'3'; $('#duel-rounds').disabled=investigation;
-  $('#duel-diff').value = 'normal';
+  $('#duel-diff').value = 'normal'; $('#duel-time').value=$('#solo-time').value; S.duel.cfg.unlimited=$('#duel-time').value==='unlimited';
   connectDuel(S.duel);
   showLobby();
 }
@@ -1954,7 +1978,7 @@ function renderLobby() {
 
 function packState() {
   const d = S.duel, r = d.round;
-  const o = { t: 'st', name: S.name, r, found: d.found, asked: d.asked, ready: d.ready, investigationProgress:caseProgress(), hunt: huntActive() ? huntScore() : undefined };
+  const o = { t: 'st', name: S.name, r, found: d.found, asked: d.asked, ready: d.ready, investigationProgress:caseProgress(), hunt: huntActive() ? huntScore() : undefined, huntPoints:huntActive()?huntPoints():undefined };
   if (d.role === 'host') {
     o.cfg = d.cfg;
     o.rounds = d.rounds.map((x) => ({ m: x.m, s: [x.spawn.pano, x.spawn.lat, x.spawn.lng, x.spawn.h, x.spawn.witness||null, x.spawn.clues||null], v: x.pic ? [x.pic.pano, x.pic.h, x.pic.p, x.pic.fov] : null }));
@@ -1987,6 +2011,7 @@ function onDuelMsg(m) {
   }
   if (m.t === 'st') {
     if(Number.isFinite(m.hunt)&&m.r===d.round)d.opp.hunt=Math.max(0,Math.min(6,m.hunt|0));
+    if(Number.isFinite(m.huntPoints)&&m.r===d.round)d.opp.huntPoints=Math.max(0,Math.min(2000,m.huntPoints|0));
     if(m.investigationProgress&&m.r===d.round)d.opp.investigationProgress={stage:Math.max(0,Math.min(3,+m.investigationProgress.stage||0)),proofs:Math.max(0,Math.min(4,+m.investigationProgress.proofs||0))};
     for (const [r, f] of Object.entries(m.found || {})) mergeFound(+r, f);
     for (const [r, n] of Object.entries(m.asked || {})) mergeAsked(+r, n);
@@ -2013,7 +2038,7 @@ function mergeFound(r, f) {
   }
 }
 function mergeAsked(r, n) {
-  const d = S.duel;
+  const d = S.duel; if(d.cfg.hunt)return;
   n = Math.min(MON.HINTS.length, Math.max(0, n | 0));
   if (n <= (d.opp.asked[r] || 0)) return;
   d.opp.asked[r] = n;
@@ -2027,7 +2052,7 @@ function mergeAsked(r, n) {
 // Invité : l'hôte décide de la config, des manches et de l'horloge
 function guestSync(m) {
   const d = S.duel;
-  if (m.cfg) d.cfg = { investigation:!!m.cfg.investigation, hunt:!!m.cfg.hunt, rounds: [1, 3, 5].includes(+m.cfg.rounds) ? +m.cfg.rounds : 3, diff: m.cfg.diff in { easy: 1, normal: 1, hard: 1 } ? m.cfg.diff : 'normal' };
+  if (m.cfg) d.cfg = { investigation:!!m.cfg.investigation, hunt:!!m.cfg.hunt, unlimited:!!m.cfg.unlimited, rounds: [1, 3, 5].includes(+m.cfg.rounds) ? +m.cfg.rounds : 3, diff: m.cfg.diff in { easy: 1, normal: 1, hard: 1 } ? m.cfg.diff : 'normal' };
   if (Array.isArray(m.rounds)) {
     const rounds = m.rounds.map((x) => (x && byId(x.m) && Array.isArray(x.s) ? { m: x.m, spawn: { pano: String(x.s[0]), lat: +x.s[1], lng: +x.s[2], h: +x.s[3] || 0, witness:x.s[4]&&Number.isFinite(x.s[4].lat)&&Number.isFinite(x.s[4].lng)?x.s[4]:null, clues:Array.isArray(x.s[5])?x.s[5].filter(c=>c&&Number.isFinite(c.lat)&&Number.isFinite(c.lng)).slice(0,6).map(c=>({pano:String(c.pano||''),lat:+c.lat,lng:+c.lng,k:+c.k||0,z:c.z?1:0})):null }, pic: Array.isArray(x.v) ? { pano: String(x.v[0]), h: +x.v[1] || 0, p: +x.v[2] || 0, fov: +x.v[3] || 60 } : null } : null));
     if (rounds.every(Boolean) && rounds.length >= d.rounds.length) d.rounds = rounds;
@@ -2043,7 +2068,7 @@ function guestSync(m) {
 async function hostStart() {
   const d = S.duel;
   if (!d || d.role !== 'host' || d.launching) return;
-  d.cfg = { investigation:!!d.cfg.investigation, hunt:!!d.cfg.hunt, rounds: d.cfg.investigation?1:+$('#duel-rounds').value, diff: $('#duel-diff').value };
+  d.cfg = { investigation:!!d.cfg.investigation, hunt:!!d.cfg.hunt, unlimited:$('#duel-time').value==='unlimited', rounds: d.cfg.investigation?1:+$('#duel-rounds').value, diff: $('#duel-diff').value };
   await hostPrepareRound(1);
 }
 async function hostPrepareRound(r) {
@@ -2089,10 +2114,10 @@ async function playDuelRound(r) {
   if (!x) return;
   d.round = r;
   S.mode = 'duel';
-  const done = d.found[r] || d.opp.found[r] || d.timeout[r] || (d.startAt[r] && Date.now() - d.startAt[r] >= MON.ROUND_MS);
+  const done = d.found[r] || d.opp.found[r] || d.timeout[r] || (!d.cfg.unlimited && d.startAt[r] && Date.now() - d.startAt[r] >= MON.ROUND_MS);
   const view = d.view && d.view.r === r ? d.view : null;
   try {
-    await openRound({ m: byId(x.m), spawn: x.spawn, pic: x.pic || null, path: d.path[r] || null, startAt: d.startAt[r] || 0, asked: Math.max(d.asked[r] || 0, d.opp.asked[r] || 0), found: d.found[r] || null, view, caseData:d.caseData||null, huntFound:d.huntSave&&d.huntSave.r===r?d.huntSave.f:null, tag: `${tr('Duel')} · ${tr('manche')} ${r}/${d.cfg.rounds}` });
+    await openRound({ m: byId(x.m), spawn: x.spawn, pic: x.pic || null, path: d.path[r] || null, startAt: d.startAt[r] || 0, asked: d.cfg.hunt?(d.asked[r]||0):Math.max(d.asked[r] || 0, d.opp.asked[r] || 0), req:d.cfg.hunt?(d.asked[r]||0):0, found: d.found[r] || null, view, caseData:d.caseData||null, huntFound:d.huntSave&&d.huntSave.r===r?d.huntSave.f:null, huntLastHint:d.huntSave?.r===r?(d.huntSave.lastHint||0):0, tag: `${tr('Duel')} · ${tr('manche')} ${r}/${d.cfg.rounds}` });
   } catch (e) { toast(e.message || String(e), 4000); }
   $('#hud-round').textContent = `${tr('Manche')} ${r}/${d.cfg.rounds}`;
   $('#hud-opp').hidden = false;
@@ -2195,7 +2220,7 @@ function renderOpp() {
   if (!d || !d.round) return;
   const r = d.round;
   const away = d.opp.left || Date.now() - d.opp.seen > 20000;
-  const st = d.opp.found[r] ? tr('a trouvé !') : away ? tr('déconnecté…') : d.cfg.investigation ? ((d.opp.investigationProgress?.stage||0)+'/3 déductions · '+(d.opp.investigationProgress?.proofs||0)+'/4 preuves') : d.cfg.hunt ? ('📸 '+(d.opp.hunt||0)+'/'+(S.spawn?.clues?.length||MISSION_N)+' missions') : tr('cherche…');
+  const st = d.opp.found[r] ? tr('a trouvé !') : away ? tr('déconnecté…') : d.cfg.investigation ? ((d.opp.investigationProgress?.stage||0)+'/3 déductions · '+(d.opp.investigationProgress?.proofs||0)+'/4 preuves') : d.cfg.hunt ? ('📸 '+(d.opp.hunt||0)+'/'+(S.spawn?.clues?.length||MISSION_N)+' missions · '+(d.opp.huntPoints??2000)+' pts') : tr('cherche…');
   const sc = duelScores();
   $('#hud-opp').innerHTML = `<i class="dot${away ? ' off' : ''}"></i>${esc(d.opp.name || tr('Adversaire'))} <small>${esc(st)}</small> <b>${sc.my}–${sc.opp}</b>`;
 }
@@ -2209,7 +2234,7 @@ function saveDuel() {
   store.set(DUEL_KEY, {
     code: d.code, role: d.role, id: d.id, oppName: d.opp.name, cfg: d.cfg, rounds: d.rounds, order: d.order, round: d.round,
     startAt: d.startAt, synced: d.synced, found: d.found, asked: d.asked, timeout: d.timeout, ready: d.ready, path: Object.fromEntries(Object.entries(d.path).map(([k, v]) => [k, MON.simplifyPath(v, 800)])), oppPath: d.opp.path, oppFound: d.opp.found, oppAsked: d.opp.asked, oppReady: d.opp.ready,
-    view: d.view, caseData:d.cfg.investigation?S.caseData:null, huntFound:d.cfg.hunt?{ r: d.round, f: S.huntFound || [] }:null, t: Date.now(),
+    view: d.view, caseData:d.cfg.investigation?S.caseData:null, huntFound:d.cfg.hunt?{ r: d.round, f: S.huntFound || [], lastHint:S.huntLastHint||0 }:null, t: Date.now(),
   });
 }
 function loadDuel() {
