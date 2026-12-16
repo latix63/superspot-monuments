@@ -985,3 +985,41 @@ button.mon-detail-thumb:focus-visible { outline:2px solid var(--gold); outline-o
 
 /* v46 : emplacement stable de la photo, sans transition lors de la mise en cache. */
 #mon-detail-image, #discoveries .recent-photo { animation:none; transition:none; }
+
+/* v47 — accueil : grille commune, commandes alignées et modes secondaires en tuiles */
+#scr-home .mode-layout{gap:16px;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+#scr-home .mode-layout .m-card{display:grid;grid-template-rows:auto minmax(46px,1fr) auto auto auto auto;gap:12px;padding:20px;align-content:start;border-top:2px solid #ffc43d;border-radius:14px;background:linear-gradient(145deg,#222326,#151619 70%);overflow:hidden}
+#scr-home .mode-layout .m-card h2{margin:0;min-height:36px}
+#scr-home .mode-layout .m-card p{margin:0;max-width:calc(100% - 76px);line-height:1.45;color:#ededf0;font-size:.92rem}
+#scr-home .mode-layout .m-card::before{background-size:120px auto,auto;opacity:.65;transition:opacity .25s ease,transform .35s ease}
+#scr-home .mode-config{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:end;min-width:0}
+#scr-home .mode-config .m-field{margin:0;min-width:0;gap:6px}
+#scr-home .mode-config select{width:100%;min-width:0;min-height:40px;padding-inline:10px}
+#scr-home .mode-join-config{grid-template-columns:minmax(0,1fr);gap:6px}
+#scr-home .mode-join-config .join-label{margin:0}
+#scr-home .mode-join-config .m-join{margin:0;flex-wrap:nowrap;gap:7px}
+#scr-home .mode-join-config .m-join input{min-width:0;min-height:40px}
+#scr-home .mode-join-config .m-join button{min-height:40px;flex:none}
+#scr-home .mode-main{position:relative;display:flex;align-items:center;justify-content:center;min-height:46px;margin:0;padding:9px 36px}
+#scr-home .mode-main .mode-icon{position:absolute;right:13px;width:19px;height:19px;transition:transform .2s ease}
+#scr-home .mode-alternatives{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding-top:10px;border-top:1px solid #ffffff14}
+#scr-home .mode-layout .mode-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:76px;margin:0;padding:8px 7px;border:1px solid #ffc43d40;border-radius:9px;background:linear-gradient(145deg,#27292d,#1c1e22);color:#ffc43d;white-space:normal;line-height:1.15;font-size:1.05rem;text-align:center}
+#scr-home .mode-icon{width:24px;height:24px;flex:none}
+#scr-home .mode-layout .mode-test{display:flex;align-items:center;justify-content:center;gap:7px;margin:0;padding:5px 8px;min-height:30px;background:transparent;border:1px solid transparent;color:#d9d9dd;font-size:.78rem;box-shadow:none}
+#scr-home .mode-test .mode-icon{width:15px;height:15px;color:var(--gold)}
+#scr-home .mode-duel::after{content:'';min-height:30px;pointer-events:none}
+#scr-home .mode-layout button{transition:transform .18s ease,box-shadow .2s ease,border-color .2s ease,background-color .2s ease}
+#scr-home .mode-layout button:focus-visible{outline:2px solid #ffc43d;outline-offset:3px}
+@media(min-width:721px){#scr-home .mode-layout{grid-template-rows:auto}#scr-home .mode-layout .m-card{grid-template-rows:subgrid;grid-row:span 6} }
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+#scr-home .mode-layout .m-card:hover::before{opacity:1;transform:translate(-3px,3px) scale(1.025)}
+#scr-home .mode-layout .mode-tile:hover{transform:translateY(-2px);border-color:#ffc43d;box-shadow:0 6px 15px #0005,inset 0 0 16px #ffc43d09}
+#scr-home .mode-main:hover .mode-icon{transform:translateX(3px)}
+#scr-home .mode-main:hover{box-shadow:0 5px 18px #ffc43d38}
+#scr-home .mode-layout button:active{transform:scale(.985)}
+#scr-home .mode-test:hover{color:#ffc43d;border-color:#ffc43d40}
+}
+@media(prefers-reduced-motion:no-preference){#scr-home.active .mode-layout .m-card{animation:mode-arrive .36s ease-out both}#scr-home.active .mode-layout .mode-duel{animation-delay:.06s}@keyframes mode-arrive{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}}
+@media(prefers-reduced-motion:reduce){#scr-home .mode-layout .m-card,#scr-home .mode-layout .m-card::before,#scr-home .mode-layout button,#scr-home .mode-main .mode-icon{animation:none;transition:none}}
+@media(max-width:720px){#scr-home .mode-layout{grid-template-columns:1fr;gap:12px}#scr-home .mode-layout .m-card{grid-template-rows:auto;gap:10px;padding:16px}#scr-home .mode-duel::after{display:none}#scr-home .mode-layout .m-card p{max-width:calc(100% - 54px)}#scr-home .mode-layout .m-card::before{background-size:82px auto,auto}}
+@media(max-width:360px){#scr-home .mode-config:not(.mode-join-config){grid-template-columns:1fr}#scr-home .mode-layout .mode-tile{font-size:.92rem}}
