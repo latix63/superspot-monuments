@@ -1162,6 +1162,21 @@ function nextHuntIndex(){return huntMissions().findIndex((_,i)=>!missionsDone().
 const HUNT_REGIONAL={FR:['boulangerie','patisserie','boucherie','pharmacie'],IT:['pizzeria','gelateria','cafe'],ES:['tapas','boulangerie'],JP:['sushi','ramen','epicerie'],GB:['pub','fishchips'],IE:['pub','fishchips'],BR:['churrasco','cafe'],TR:['kebab','cafe'],DE:['kebab','boulangerie'],BE:['patisserie','cafe']};
 function huntMissionLevel(m){return m.level||({boulangerie:2,pharmacie:2,cafe:2,restaurant:2,banque:3,hotel:3,epicerie:2,bus:1,station:3,eglise:3,rouge:2,allemande:3,moto:1,utilitaire:1,taxi:2}[m.k]||2);}
 function huntMissionAllowed(m,cc){return !m.countries||m.countries.includes(cc);}
+const HUNT_HISTORY_KEY='superspot.mon.hunt.history.v1';
+function huntHistory(){
+ const raw=store.get(HUNT_HISTORY_KEY);
+ return Array.isArray(raw)?raw.filter(x=>x&&typeof x.kind==='string'&&typeof x.monument==='string').slice(0,30):[];
+}
+function rememberHuntMission(k,monument){
+ const kind=MISSIONS[k]?.k;if(!kind||!monument)return;
+ store.set(HUNT_HISTORY_KEY,[{kind,monument},...huntHistory()].slice(0,30));
+}
+// Préférer une catégorie nouvelle, sans imposer un commerce non vérifié.
+function huntHistoryPenalty(kind,history,monument){
+ const other=history.filter(x=>x.monument!==monument);
+ const i=other.findIndex(x=>x.kind===kind);
+ return i<0?0:i<6?24:i<12?12:5;
+}
 function huntMissionRank(m,j,cc,used){
  const level=j<2?1:j<4?2:3;
  return -Math.abs(huntMissionLevel(m)-level)*4+(HUNT_REGIONAL[cc]||[]).includes(m.k)*3-(m.car?4:0)-(used.some(c=>MISSIONS[c.k]?.car)&&m.car?8:0);
@@ -1224,13 +1239,17 @@ function ensureHuntMission(){
  (async()=>{
   let next=null;
   const used=slots.filter(Boolean),excluded=S.huntSkippedKinds?.get(j)||new Set(),cc=String(S.m?.cc||'').toUpperCase();
-  const rank=k=>huntMissionRank(MISSIONS[k],j,cc,used);
+  const history=huntHistory(),monument=S.m.id;
+  const rank=k=>huntMissionRank(MISSIONS[k],j,cc,used)-huntHistoryPenalty(MISSIONS[k].k,history,monument)-(used.some(c=>c.k===k)?32:0);
+  const recent=k=>huntHistoryPenalty(MISSIONS[k].k,history,monument)>=24;
   try{
    const places=await nearbyHuntPlaces(origin,ctl.signal);
    const candidates=places.filter(p=>!excluded.has(p.k)&&MON.distance(p,S.m)>=90&&!used.some(c=>c.z&&MON.distance(c,p)<70)).sort((a,b)=>rank(b.k)-rank(a.k)||MON.distance(origin,a)-MON.distance(origin,b));
    const different=candidates.filter(p=>!used.some(c=>c.k===p.k));
    const ordered=[...different,...candidates.filter(p=>!different.includes(p))];
-   const shortlist=[];for(const p of ordered){if(!shortlist.some(q=>q.k===p.k)){shortlist.push(p);if(shortlist.length===2)break;}}
+   const fresh=ordered.filter(p=>!recent(p.k)&&!used.some(c=>c.k===p.k));
+   const pool=fresh.length?fresh:ordered;
+   const shortlist=[];for(const p of pool){if(!shortlist.some(q=>q.k===p.k)){shortlist.push(p);if(shortlist.length===2)break;}}
    if(active()&&shortlist.length&&!ctl.signal.aborted)next=await firstVerifiedHuntPlace(shortlist,ctl);
   }catch(e){console.warn('Recherche de mission locale',e);}
   if(!active())return;
@@ -1241,11 +1260,13 @@ function ensureHuntMission(){
    if(!choices.length)choices=allStreet.filter(x=>!excluded.has(x.k));
    if(!choices.length){const last=S.huntLastSkippedKind;excluded.clear();if(last!=null)excluded.add(last);choices=allStreet.filter(x=>!excluded.has(x.k));}
    if(!choices.length)choices=allStreet;
+   const fresh=choices.filter(x=>!recent(x.k)&&!used.some(c=>c.k===x.k));
+   if(fresh.length)choices=fresh;
    const ranked=choices.map(x=>({...x,rank:rank(x.k)+Math.random()*3})).sort((a,b)=>b.rank-a.rank);
    const k=ranked[0].k;
    next={lat:origin.lat,lng:origin.lng,k,z:0,pano:'',verified:false};
   }
-  slots[j]=next;S.huntSearch=null;renderMission();updateHuntMap();saveAll();
+  slots[j]=next;rememberHuntMission(next.k,monument);S.huntSearch=null;renderMission();updateHuntMap();saveAll();
  })().finally(()=>{clearTimeout(deadline);ctl.abort();if(S.huntSearch===job){S.huntSearch=null;if(active())renderMission();}});
 }
 function geminiKey(){return localStorage.getItem('superspot.geminiKey')||S.key;}
