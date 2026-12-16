@@ -493,3 +493,12 @@ input.m-name {
   .hud-opp { font-size: .78rem; }
   .minimap:not(.big) { bottom: 36px; width: min(26vw, 144px); }
 }
+
+/* Fond panoramique de l'accueil uniquement ; les cartes restent intactes. */
+#scr-home {
+  background: linear-gradient(rgba(5, 9, 17, .30), rgba(5, 9, 17, .48)),
+    url("img/home-monuments-bg.webp") center center / cover no-repeat,
+    var(--bg);
+  background-attachment: scroll;
+}
+#scr-home .m-pitch { text-shadow: 0 2px 6px #000, 0 0 16px #000; }
