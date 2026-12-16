@@ -1576,9 +1576,13 @@ function initMinimap() {
     rotTimer = setTimeout(rotate, Math.max(0, 100 - (performance.now() - lastRot)));
   });
 }
+function livePanoPos() {
+  const p=S.pano?.getPosition();
+  if(!p)return null;
+  const lat=p.lat(),lng=p.lng();return Number.isFinite(lat)&&Number.isFinite(lng)?{lat,lng}:null;
+}
 function panoPos() {
-  const p = S.pano && S.pano.getPosition();
-  return p ? { lat: p.lat(), lng: p.lng() } : (S.spawn ? { lat: S.spawn.lat, lng: S.spawn.lng } : null);
+  return livePanoPos() || (S.spawn ? { lat: S.spawn.lat, lng: S.spawn.lng } : null);
 }
 function updateMarker() {
   const p = panoPos();
@@ -1822,11 +1826,11 @@ function renderHints() {
   const n = hintCount();
   $('#hint-list').start=huntActive()?2:1;
   renderMission(); S.shownHints = n;
-  const pos = panoPos();
+  const pos = livePanoPos();
   const shown = shownHintList();
   const items = shown.map((h) => {
     if (h.type === 'text') return `<li>${esc(mText(S.m, 'hints')[h.i])}</li>`;
-    if (h.type === 'distance') return `<li class="live">${esc(tr('Distance à vol d\'oiseau :'))} <b>${pos ? fmtDist(MON.distance(pos, S.m)) : '?'}</b></li>`;
+    if (h.type === 'distance') return `<li class="live">${esc(tr('Distance à vol d\'oiseau :'))} <b>${pos ? esc(fmtDist(MON.distance(pos, S.m))) : 'Position en cours…'}</b></li>`;
     if (h.type === 'compass') return `<li class="live">${esc(tr('La flèche rouge de la boussole montre la direction du monument.'))}</li>`;
     return `<li class="live">${esc(tr('Le monument est dans le cercle rouge de la carte.'))}</li>`;
   });
@@ -1873,8 +1877,8 @@ function updateCompass() {
   // Après déblocage, la flèche reste visible même quand la cible sort du bandeau.
   const target = $('#compass-target');
   if (target.hidden) return;
-  const pos = panoPos();
-  if (!pos) return;
+  const pos = livePanoPos();
+  if (!pos){target.style.opacity='0';return;}
   const distance=MON.distance(pos,S.m);
   if(distance<3){target.style.opacity='0';return;}
   target.style.opacity='';
@@ -1912,7 +1916,8 @@ async function shoot() {
   S.lastShot = Date.now();
   const f = $('#flash');
   f.classList.remove('on'); void f.offsetWidth; f.classList.add('on');
-  const pos = panoPos(), pov = S.pano.getPov();
+  const pos = livePanoPos(), pov = S.pano.getPov();
+  if(!pos){toast('Position Street View en cours de chargement. Réessaie.');return;}
   const fov = MON.zoomToFov(S.pano.getZoom());
   const res = MON.checkPhoto({ ...pos, heading: pov.heading, pitch: pov.pitch, fov }, S.m);
   if (!res.ok) {
