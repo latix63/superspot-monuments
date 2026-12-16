@@ -1212,24 +1212,28 @@ function rewardText(){
  return h.type==='text'?'« '+mText(S.m,'hints')[h.i]+' »':h.type==='distance'?'la distance jusqu’au monument':h.type==='compass'?'la direction du monument sur la boussole':'la zone du monument sur ta carte';
 }
 async function shotBase64(shot){
- const res=await fetch(staticUrl(shot),{referrerPolicy:'no-referrer-when-downgrade'});
+ const res=await fetch(staticUrl(shot),{referrerPolicy:'no-referrer-when-downgrade',signal:AbortSignal.timeout(8000)});
  if(!res.ok)throw new Error('image '+res.status);
  const b=await res.blob();
  return await new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=ko;r.readAsDataURL(b);});
 }
+let missionPreferredModel=MISSION_MODELS[0];
 async function askGemini(img,m){
+ const started=performance.now();
  const key=geminiKey();let last;
- const prompt=`This is a Google Street View image. Mission: the player must photograph ${m.what}. Look only at what is clearly visible. Answer JSON only: {"ok":true|false,"confidence":0-1,"seen":"what you see, in French, max 8 words"}. ok=true only if such a place is clearly visible and recognisable (sign, storefront, typical objects).`;
- for(const model of MISSION_MODELS){
+ const prompt=`Street View photo. Is ${m.what} clearly visible and recognisable? Reject ambiguous evidence. JSON only: {"ok":boolean,"confidence":number 0 to 1,"seen":"French, max 5 words"}.`;
+ for(const model of [missionPreferredModel,...MISSION_MODELS.filter(x=>x!==missionPreferredModel)]){
   try{
    const res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`,{method:'POST',referrerPolicy:'no-referrer-when-downgrade',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({contents:[{parts:[{text:prompt},{inline_data:{mime_type:'image/jpeg',data:img}}]}],generationConfig:{responseMimeType:'application/json',maxOutputTokens:1024}}),
-    signal:AbortSignal.timeout?AbortSignal.timeout(25000):undefined});
+    body:JSON.stringify({contents:[{parts:[{text:prompt},{inline_data:{mime_type:'image/jpeg',data:img}}]}],generationConfig:{responseMimeType:'application/json',maxOutputTokens:256,thinkingConfig:{thinkingLevel:'MINIMAL'},candidateCount:1}}),
+    signal:AbortSignal.timeout?AbortSignal.timeout(10000):undefined});
    const data=await res.json().catch(()=>({}));
    if(!res.ok||data.error){const e=new Error(data.error?.message||res.statusText);e.status=res.status;throw e;}
    const txt=(data.candidates?.[0]?.content?.parts||[]).filter(p=>!p.thought).map(p=>p.text||'').join('');
    const j=JSON.parse((txt.match(/\{[\s\S]*\}/)||['{}'])[0]);
-   return {ok:!!j.ok&&(+j.confidence||0)>=.5,seen:String(j.seen||'').slice(0,80)};
+   if(typeof j.ok!=='boolean'||!Number.isFinite(j.confidence))throw Error('Invalid Gemini result');
+   missionPreferredModel=model;
+   return {ok:j.ok&&j.confidence>=.5,seen:String(j.seen||'').slice(0,80),ms:Math.round(performance.now()-started)};
   }catch(e){last=e;if(e.status===403)break;}
  }
  throw last||new Error('Gemini');
@@ -1242,7 +1246,9 @@ async function tryMission(shot){
  toast('📸 Gemini regarde ta photo…',20000);
  const round=S.huntRoundToken;
  try{
+  const captureStarted=performance.now();
   const ok=await askGemini(await shotBase64(shot),m);
+  const analysisTime=((performance.now()-captureStarted)/1000).toFixed(1)+' s';
   if(S.over||S.huntRoundToken!==round||currentMission()?.j!==m.j)return true;
   $('#toast').classList.remove('on');
   if(ok.ok){
@@ -1250,11 +1256,11 @@ async function tryMission(shot){
    const what=rewardText();
    $('#hunt-pop-title').textContent='Mission réussie : '+m.name+' !';
    $('#hunt-pop-text').textContent=(ok.seen?'Gemini a vu : '+ok.seen+'. ':'')+(what?'Tu gagnes '+what+'.':'Tous les indices sont déjà débloqués.');
-   $('#hunt-pop-count').textContent=missionsDone().length+' / '+huntMissions().length+' missions photo';
+   $('#hunt-pop-count').textContent=missionsDone().length+' / '+huntMissions().length+' missions photo · Analyse : '+analysisTime;
    const pop=$('#hunt-pop');pop.hidden=false;pop.classList.remove('show');void pop.offsetWidth;pop.classList.add('show');
    clearTimeout(S.huntPopT);S.huntPopT=setTimeout(()=>{pop.hidden=true;},6500);
    renderHints();updateHuntMap();saveAll();if(S.duel)sendState(true);
-  }else toast('Pas validé'+(ok.seen?' : Gemini voit « '+ok.seen+' »':'')+'. Cadre bien '+m.name+'.',4200);
+  }else toast('Pas validé'+(ok.seen?' : Gemini voit « '+ok.seen+' »':'')+'. Cadre bien '+m.name+'. ('+analysisTime+')',4200);
  }catch(e){
   console.warn('Mission photo',e);
   toast(e.status===400||e.status===403?'Gemini refuse la clé : enregistre ta clé Gemini dans SuperSpot (Paramètres).':e.status===429?'Quota Gemini atteint, réessaie plus tard.':'Gemini n’a pas pu juger la photo, réessaie.',4200);
