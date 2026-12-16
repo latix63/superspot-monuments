@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="style.css?v=30">
+  <link rel="stylesheet" href="style.css?v=31">
 </head>
 <body data-screen="scr-home">
 
@@ -51,7 +51,7 @@
             <option value="hard">Difficile (départ éloigné)</option>
           </select>
         </label>
-        <button class="m-btn primary big" id="btn-solo" type="button">Jouer en solo</button><button class="m-btn big" id="btn-lot-test" type="button">Tester les 50 nouveaux lieux</button>
+        <button class="m-btn primary big" id="btn-solo" type="button">Jouer en solo</button><button class="m-btn big" id="btn-lot-test" type="button">Tester les 50 nouveaux lieux</button><button class="m-btn big case-entry" id="btn-case-solo" type="button">⌕ Enquête solo · Pilote</button>
       </section>
 
       <section class="m-card">
@@ -62,7 +62,7 @@
           <input id="room-code" type="text" maxlength="5" placeholder="CODE" autocomplete="off" aria-label="Code de la salle">
           <button class="m-btn" id="btn-join" type="button">Rejoindre</button>
         </div>
-        <button class="m-btn primary big" id="btn-create" type="button">Créer une salle</button>
+        <button class="m-btn primary big" id="btn-create" type="button">Créer une salle</button><button class="m-btn big case-entry" id="btn-case-duel" type="button">⌕ Duel d’enquête · Pilote</button>
       </section>
     </div>
 
@@ -83,6 +83,16 @@
   </main>
 </section>
 
+<dialog id="case-dialog" aria-labelledby="case-title">
+<header class="case-head"><div><small>BUREAU DES ENQUÊTES · CONFIDENTIEL</small><h2 id="case-title">Dossier n°001</h2><p id="case-progress"></p></div><button class="m-btn" id="case-close" type="button" aria-label="Retour à Street View">×</button></header>
+<div id="case-board" class="case-board">
+<nav id="case-files" aria-label="Pièces à conviction"><button type="button" data-proof="0">01 · Archives</button><button type="button" data-proof="1">02 · Télégramme</button><button type="button" data-proof="2">03 · Témoignage</button><button type="button" data-proof="3">04 · Architecte</button></nav>
+<section class="case-paper"><small>PIÈCE À CONVICTION · RECONSTITUTION LUDIQUE</small><h3 id="case-proof-title">Sélectionne une preuve</h3><p id="case-proof-text"></p><button id="case-decode" class="m-btn" type="button" hidden>Examiner</button><p id="case-decoded"></p></section>
+<form id="case-form"><label for="case-answer" id="case-answer-label">Pays recherché</label><div class="case-answer-row"><input id="case-answer" maxlength="100" autocomplete="off" placeholder="Ton hypothèse…"><button class="m-btn primary" id="case-submit">Vérifier</button></div></form>
+<p id="case-message" role="status"></p><small id="case-penalty"></small>
+<label for="case-notes">Carnet privé</label><textarea id="case-notes" maxlength="2000" rows="3" placeholder="Relie les indices, note tes hypothèses…"></textarea>
+<button id="case-done" class="m-btn primary" type="button" hidden>Identité confirmée · Chercher sur Street View</button>
+</div></dialog>
 <dialog id="lot-dialog" class="m-dex" aria-labelledby="lot-title">
 <header><h2 id="lot-title">Lot 01 — Test</h2><button class="m-btn" id="lot-close" type="button">×</button></header>
 <div class="lot-body"><p id="lot-summary"></p><label class="m-field">Lieu<select id="lot-select"></select></label><label class="m-field">Difficulté<select id="lot-diff"><option value="easy">Facile</option><option value="normal" selected>Normal</option><option value="hard">Difficile</option></select></label><p id="lot-status" role="status"></p><button class="m-btn" id="lot-check" type="button">Vérifier les 3 départs</button><button class="m-btn primary" id="lot-play" type="button">Tester en solo</button><p>Un panorama relié ne garantit pas la visibilité ni la continuité du trajet. Vérifie en jouant. Aucun record officiel enregistré.</p></div></dialog>
@@ -126,7 +136,7 @@
       <input id="lobby-link" type="text" readonly aria-label="Lien d'invitation">
       <button class="m-btn" id="btn-copy" type="button">Copier le lien</button>
     </div>
-    <div class="m-players" id="lobby-players"></div>
+    <p id="case-lobby-label" hidden>Enquête · Dossier 001 · Une manche</p><div class="m-players" id="lobby-players"></div>
     <div class="m-host-only" id="lobby-host">
       <label class="m-field"><span>Manches</span>
         <select id="duel-rounds"><option value="1">1</option><option value="3" selected>3</option><option value="5">5</option></select>
@@ -270,7 +280,7 @@
 <script src="core.js?v=7" defer></script>
 <script src="data.js?v=9" defer></script>
 <script src="net.js?v=7" defer></script>
-<script src="game.js?v=30" defer></script>
+<script src="game.js?v=31" defer></script>
 <script src="sync.js?v=10" defer></script>
 </body>
 </html>
