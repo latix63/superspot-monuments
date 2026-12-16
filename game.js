@@ -1171,10 +1171,11 @@ function renderMission(){
  const m=currentMission(),on=huntActive()&&!!S.startAt&&!S.over;
  el.hidden=!on;if(!on)return;
  const done=missionsDone().length,total=huntMissions().length;
+ $('#hunt-panel-count').textContent=done+'/'+total;
  el.classList.toggle('busy',!!S.missionBusy);
  $('#hunt-mission-list').innerHTML=huntMissions().map((c,j)=>`<li class="${missionsDone().includes(j)?'done':m?.j===j?'active':''}">${missionsDone().includes(j)?'✓':m?.j===j?'●':'○'} ${esc(c?MISSIONS[c.k].name:'Mission à découvrir')}</li>`).join('');
  const missionKey=m?m.j+':'+m.c.k+':'+m.c.lat+':'+m.c.lng:'';
- if(S.huntPopupKey!==missionKey){S.huntPopupKey=missionKey;if(m){const pop=$('#hunt-active-popup');pop.textContent='Mission '+(done+1)+'/'+total+' · Photographier '+m.name;pop.hidden=false;clearTimeout(S.huntActiveT);S.huntActiveT=setTimeout(()=>pop.hidden=true,4500);}}
+ if(S.huntPopupKey!==missionKey){S.huntPopupKey=missionKey;if(m){const pop=$('#hunt-active-popup');$('#hunt-popup-step').textContent='Mission '+(done+1)+'/'+total;$('#hunt-popup-object').textContent='Photographie '+m.name;$('#hunt-popup-guide').textContent=m.c.z?'Explore le cercle jaune sur ta carte.':'Observe les rues autour de toi.';pop.hidden=false;pop.classList.remove('mission-enter');void pop.offsetWidth;pop.classList.add('mission-enter');clearTimeout(S.huntActiveT);const showUntil=()=>{if(!$('#hunt-pop').hidden){S.huntActiveT=setTimeout(showUntil,500);return;}S.huntActiveT=setTimeout(()=>pop.hidden=true,7000);};showUntil();}}
  $('#hunt-mission-text').innerHTML=m?`📸 <b>Mission ${done+1}/${total}</b> : photographie <b>${esc(m.name)}</b>.`+(m.car?' Ouvre l’œil dans les rues, il y en a forcément.':m.c.z?' Il y en a dans le <b>grand cercle doré</b> de ta carte.':' Cherche dans les rues autour de toi.')+(done+(S.asked||0)?'':' Réussis-la pour gagner la photo du monument.'):(done<total?'Recherche d’une mission accessible autour de toi…':`📸 Missions réussies : ${done}/${total}`);
  $('#hunt-mission-skip').hidden=!m||!!S.missionBusy||!!S.huntSearch;
 }
@@ -1273,6 +1274,8 @@ function initCase(){
  $('#btn-hunt-solo').onclick=()=>{if(checkIdentity())startSolo($('#solo-diff').value,false,true);};
  $('#btn-hunt-duel').onclick=()=>{if(checkIdentity())createRoom(false,true);};
  $('#hunt-mission-skip').onclick=skipMission;
+ $('#hunt-popup-dismiss').onclick=()=>{clearTimeout(S.huntActiveT);$('#hunt-active-popup').hidden=true;};
+ $('#hunt-panel-toggle').onclick=()=>{const p=$('#hunt-mission'),open=p.classList.toggle('expanded');$('#hunt-panel-toggle').setAttribute('aria-expanded',String(open));};
  $('#btn-case-duel').onclick=()=>{if(checkIdentity())createRoom(true);};
  $('#case-files').onclick=e=>{const b=e.target.closest('[data-proof]');if(b&&!b.disabled)selectCaseProof(+b.dataset.proof);};
  $('#case-decode').onclick=()=>setLens(!S.lensOn);
@@ -1387,6 +1390,7 @@ function initHome() {
   setInterval(saveAll, 2000);
 }
 function goHome() {
+  $('#hunt-active-popup').hidden=true;clearTimeout(S.huntActiveT);$('#hunt-mission').hidden=true;
   S.huntRoundToken=null;S.huntSearch=null;
   $('#hint-photo-wrap').hidden=true; S.targetPreview=null;
   if($('#case-street-dialog').open)$('#case-street-dialog').close();
@@ -1579,7 +1583,7 @@ async function findMonumentView(m) {
 //  Manche (commune au solo et au duel)
 // ---------------------------------------------------------------------
 async function openRound({ m, spawn, pic = null, path = null, startAt, asked = 0, req = 0, found = null, view = null, tag = '', caseData=null, huntFound=null, huntLastHint=0, localHuntClues=null }) {
-  S.huntLastHint=Number.isFinite(huntLastHint)?huntLastHint:0; S.huntPopupKey=''; $('#hunt-active-popup').hidden=true; clearTimeout(S.huntActiveT);
+  S.huntLastHint=Number.isFinite(huntLastHint)?huntLastHint:0; S.huntPopupKey=''; $('#hunt-mission').classList.remove('expanded');$('#hunt-panel-toggle').setAttribute('aria-expanded','false'); $('#hunt-active-popup').hidden=true; clearTimeout(S.huntActiveT);
   S.huntFound=Array.isArray(huntFound)?huntFound.filter(i=>Number.isInteger(i)&&i>=100&&i<200):[]; S.huntRoundToken={};S.huntSearch=null;S.missionBusy=false;S.localHuntClues=newHuntSlots(localHuntClues,spawn.clues); if(S.huntCircle){S.huntCircle.setMap(null);S.huntCircle=null;} S.huntCircleKey='';
   S.caseData=Object.assign(newCase(),caseData||{}); $('#case-photo').removeAttribute('src'); delete $('#case-photo').dataset.case; $('#case-message').textContent=''; $('#case-choices').dataset.key='';$('#case-stamp').className='case-stamp'; $('#case-proof-title').textContent='Sélectionne une preuve'; $('#case-proof-text').textContent=''; $('#case-decoded').textContent=''; $('#case-decode').hidden=true;
   $('#lot-feedback').hidden = true;

@@ -1086,3 +1086,21 @@ button.mon-detail-thumb:focus-visible { outline:2px solid var(--gold); outline-o
 
 /* v55 — photo récompense sous le nom, statut compact dans les indices */
 #hunt-photo-unlocked{color:#83d9a1;font-size:.75rem;display:block;margin:3px 0 6px}#hunt-photo-unlocked[hidden]{display:none}
+
+/* v56 — missions séparées des indices, notification centrale non bloquante */
+.hud-left>#hunt-mission{pointer-events:auto;width:min(260px,100%);box-sizing:border-box;margin:0;padding:10px 12px;background:rgba(11,12,15,.88);backdrop-filter:blur(6px);border:1px solid #ffc43d55;border-radius:10px;max-height:min(34dvh,300px);overflow-y:auto;scrollbar-width:thin;scrollbar-color:#776137 transparent}
+#hunt-panel-toggle{display:flex;align-items:center;gap:8px;width:100%;padding:0 0 6px;border:0;background:none;color:#fff;text-align:left;cursor:pointer;font:inherit}
+#hunt-panel-toggle strong{flex:1;color:#ffc43d}#hunt-panel-count{font-size:.77rem;color:#ffc43d}.hunt-panel-chevron{transition:transform .2s ease}
+#hunt-mission:not(.expanded) #hunt-mission-list{display:none}#hunt-mission.expanded .hunt-panel-chevron{transform:rotate(180deg)}
+#hunt-mission-text{line-height:1.4;margin:3px 0 8px}#hunt-mission-skip{width:100%;font-size:.78rem}
+#hunt-active-popup{top:50%;width:min(360px,calc(100vw - 32px));max-width:none;transform:translate(-50%,-50%);padding:20px 24px;box-sizing:border-box;background:linear-gradient(145deg,#222326,#151619);border-radius:14px;box-shadow:0 14px 42px #0009;pointer-events:none;animation:none}
+#hunt-active-popup .hunt-popup-kicker{display:block;color:#ffc43d;font-size:.7rem;letter-spacing:.13em;margin-bottom:8px}
+#hunt-popup-step{display:block;color:#fff;font-size:1.35rem}
+#hunt-popup-object{color:#ffc43d;font-size:1.1rem;font-weight:700;margin:10px 0}
+#hunt-popup-guide{display:block;color:#ddd;font-size:.8rem;margin-bottom:14px}
+#hunt-popup-dismiss{pointer-events:auto;width:100%}
+#hunt-active-popup.mission-enter{animation:mission-card-in .28s ease-out both}
+@keyframes mission-card-in{from{opacity:0;transform:translate(-50%,-46%) scale(.97)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+@media(min-width:721px){.hud-left>#hunt-mission{max-width:260px}}
+@media(max-width:720px){.hud-left>#hunt-mission{position:absolute;left:0;top:calc(100% + 78px);width:min(190px,46vw);max-height:24dvh;padding:7px 8px;font-size:.73rem}.hud-left:has(#hint-photo-wrap[hidden])>#hunt-mission{top:calc(100% + 6px)}#hunt-mission-skip{font-size:.69rem}#hunt-active-popup{width:min(310px,calc(100vw - 24px));padding:14px}}
+@media(prefers-reduced-motion:reduce){#hunt-active-popup.mission-enter{animation:none}.hunt-panel-chevron{transition:none}}
