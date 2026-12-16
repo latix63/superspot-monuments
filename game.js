@@ -412,8 +412,8 @@ async function startLot(checkAll=false) {
 const CASE_ID='flatiron';
 const CASE_CLUES=[
  {title:'01 · Carnet de l’inspecteur',type:'Carnet · page 1',stage:0,text:'Un architecte de Chicago a signé le projet. Le bâtiment se trouve dans une ancienne colonie devenue indépendante en 1776.'},
- {title:'02 · Télégramme scellé',type:'Télégramme · page 2',stage:1,text:'Chaque lettre a été décalée de trois rangs. Reviens de trois lettres dans l’alphabet : QHZ BRUN.',decode:'NEW YORK'},
- {title:'03 · Le photographe',type:'Entretien · page 3',stage:2,text:'Un photographe attend dans le bureau. Il détient un cliché du lieu recherché.'},
+ {title:'02 · Carte postale',type:'Correspondance · page 2',stage:1,text:'Une ville portuaire sur la côte est. Des ferries traversent son fleuve, des gratte-ciel dominent ses avenues. On y trouve Broadway et Central Park.'},
+ {title:'03 · Rencontre en ville',type:'Note de terrain · page 3',stage:2,text:'Un photographe de rue détient un cliché. Sors du carnet, avance le long des rues et surveille l’apparition du signal de rencontre. Interroge-le pour récupérer la photographie.'},
  {title:'04 · Dossier d’architecte',type:'Archives · page 4',stage:2,text:'1902. Daniel Burnham. Une parcelle triangulaire, une ossature en acier, un surnom inspiré d’un objet domestique.'}
 ];
 const caseActive=()=>S.mode==='solo'?!!S.solo?.investigation:S.mode==='duel'&&!!S.duel?.cfg.investigation;
@@ -428,6 +428,7 @@ function caseScene(){
  const screen=$('#scr-game');
  screen.dataset.casePhase=active?String(stage):'classic';
  $('#case-city-map').hidden=!active||stage!==1;
+ updateCaseEncounter();
  $('#case-close').hidden=active&&stage<2;
  $('#case-close').setAttribute('aria-label','Revenir dans la rue');
  $('#hud-flag').hidden=active&&stage<2;
@@ -444,6 +445,9 @@ function renderCase(){
  $('#case-progress').textContent=p.stage+'/3 déductions · '+p.seen.length+'/4 preuves';
  $('#case-penalty').textContent=p.wrong+' erreur(s) · '+(p.wrong*10)+' s de blocage cumulées';
  $('#case-chapter').textContent=['CHAPITRE I — LE PAYS','CHAPITRE II — LA VILLE','CHAPITRE III — LE TÉMOIN','CHAPITRE IV — LA PREUVE'][p.stage];
+ $('#case-page-number').textContent='Page '+(p.selected+1)+' / 4';
+ $('#case-prev').disabled=p.selected<=0;$('#case-next').disabled=p.selected>=3||CASE_CLUES[p.selected+1].stage>p.stage;
+ $('#case-illustrations').dataset.page=String(p.selected);
  $('#case-steps').querySelectorAll('span').forEach((b,i)=>{b.classList.toggle('done',i<p.stage);b.classList.toggle('current',i===p.stage);});
  $('#case-files').querySelectorAll('[data-proof]').forEach((b,i)=>{b.disabled=CASE_CLUES[i].stage>p.stage;b.setAttribute('aria-pressed',String(p.selected===i));b.textContent=(b.disabled?'🔒 ':'')+CASE_CLUES[i].title+(p.seen.includes(i)?' ✓':'');});
  const step=['Pays recherché','Ville recherchée','Nom du monument'][p.stage];
@@ -451,7 +455,7 @@ function renderCase(){
  $('#case-form').hidden=p.stage>=3;
  $('#case-done').hidden=p.stage<2;
  $('#case-done').textContent=p.stage===2?'Explorer la ville · poursuivre l’enquête':'Identité confirmée · rapporter la photo';
- $('#case-answer').disabled=p.stage>=3||Date.now()<p.lockedUntil;
+ $('#case-answer').disabled=p.stage>=3||Date.now()<p.lockedUntil||(p.stage===2&&!p.photo);
  $('#case-submit').disabled=$('#case-answer').disabled;
  $('#case-notes').value=p.notes;
  root.hidden=!caseActive();
@@ -482,10 +486,10 @@ function selectCaseProof(i){
  const paper=$('#case-paper');paper.classList.remove('turn-page');void paper.offsetWidth;paper.classList.add('turn-page');
  $('#case-proof-title').textContent=clue.type;
  $('#case-proof-text').textContent=clue.text;
- $('#case-decode').hidden=i!==1||p.decoded.includes(i);
+ $('#case-decode').hidden=true;
  $('#case-decode').dataset.proof=String(i);
  $('#case-decoded').textContent=p.decoded.includes(i)?clue.decode||'':'';
- $('#case-witness').hidden=i!==2;
+ $('#case-witness').hidden=true;
  $('#case-witness-text').textContent=p.witness===0?'« Bonsoir, inspecteur. Que cherchez-vous ? »':p.witness===1?'« J’ai photographié un immeuble près de Madison Square. Pourquoi cette photo vous intéresse-t-elle ? »':'« Très bien. Prenez ce cliché, il vous aidera à reconnaître la façade. »';
  $('#case-question').hidden=p.witness>=2;
  $('#case-question').textContent=p.witness===0?'Où étiez-vous lorsque vous avez pris la photo ?':'Puis-je voir votre photographie ?';
@@ -493,15 +497,15 @@ function selectCaseProof(i){
 }
 function submitCase(e){
  e.preventDefault();if(!caseActive()||!S.startAt||S.over)return;
- const p=caseState();if(p.stage>=3||Date.now()<p.lockedUntil)return;
+ const p=caseState();if(p.stage>=3||Date.now()<p.lockedUntil||(p.stage===2&&!p.photo))return;
  const input=$('#case-answer'),answer=normalizeCase(input.value);
  if(!answer)return;
  if(caseAnswers[p.stage].includes(answer)){
   p.stage++;input.value='';
-  $('#case-message').textContent=['','Pays identifié. Le télégramme et la carte du pays sont accessibles.','Ville identifiée. Le photographe peut maintenant te recevoir et la rue est accessible.','Identité confirmée. Rapporte la preuve photographique !'][p.stage];
+  $('#case-message').textContent=['','Pays identifié. Une carte postale et la carte du pays sont accessibles.','Ville identifiée. Explore les rues pour rencontrer le photographe.','Identité confirmée. Rapporte la preuve photographique !'][p.stage];
   if(p.stage===3){$('#hud-name').textContent=mText(S.m,'name');$('#hud-city').textContent=mText(S.m,'city');$('#hud-flag').hidden=false;$('#hints').hidden=false;renderHints();}
   if(p.stage===1)selectCaseProof(1);
-  if(p.stage===2)selectCaseProof(2);
+  if(p.stage===2){selectCaseProof(2);$('#case-dialog').close();toast('Suis la rue : un témoin pourra te remettre une photographie.',4000);}
  }else{p.wrong++;p.lockedUntil=Date.now()+10000;$('#case-message').textContent='Hypothèse incorrecte : prochaine tentative dans 10 secondes.';}
  caseChanged();
 }
@@ -510,12 +514,51 @@ function openCaseBoard(){
  renderCase();
  if(!$('#case-dialog').open){$('#case-dialog').showModal();selectCaseProof(caseState().selected||0);}
 }
+// Rencontre fictive déclenchée par le déplacement réel dans Street View.
+function caseWalked(){
+ const path=S.path||[];let meters=0;
+ for(let i=1;i<path.length;i++)meters+=MON.distance({lat:path[i-1][0],lng:path[i-1][1]},{lat:path[i][0],lng:path[i][1]});
+ return meters;
+}
+function caseEncounterReady(){
+ return caseActive()&&S.startAt&&!S.over&&caseState().stage===2&&caseWalked()>=65;
+}
+function updateCaseEncounter(){
+ const active=caseActive()&&S.startAt&&!S.over&&caseState().stage===2;
+ const p=active?caseState():null;
+ $('#case-street-signal').hidden=!active||!!p?.photo;
+ $('#case-encounter').hidden=!active||!!p?.photo||!caseEncounterReady();
+ if(active&&!p.photo)$('#case-street-distance').textContent=caseEncounterReady()?'Un photographe souhaite te parler.':'Explore la rue · '+Math.min(65,Math.floor(caseWalked()))+'/65 m';
+}
+function renderStreetWitness(){
+ const p=caseState();
+ $('#case-street-speech').textContent=p.witness===0?'Bonsoir. Vous cherchez quelque chose ?':p.witness===1?'J’ai pris une photographie près de Madison Square. Le bâtiment a une forme vraiment particulière.':'Prenez mon cliché. Il vous aidera à identifier le bâtiment.';
+ $('#case-street-question').hidden=p.photo;
+ $('#case-street-question').textContent=p.witness===0?'Avez-vous remarqué un bâtiment inhabituel ?':'Pourriez-vous me montrer votre photo ?';
+ $('#case-street-book').hidden=!p.photo;
+ $('#case-street-photo').hidden=!p.photo;
+ if(p.photo){
+  const m=S.m;
+  wikiPhoto(m).then(src=>{if(S.m===m&&caseActive()&&caseState().photo){const img=$('#case-street-photo');if(src){img.src=src;$('#case-street-credit').textContent='Photo : Wikipédia';}else if(S.pic){img.src=staticUrl(S.pic);$('#case-street-credit').textContent='Photo : Google Street View';}else{$('#case-street-credit').textContent='Photo indisponible';}}});
+ }
+}
 function initCase(){
  $('#btn-case-solo').onclick=()=>{if(checkIdentity())startSolo($('#solo-diff').value,true);};
  $('#btn-case-duel').onclick=()=>{if(checkIdentity())createRoom(true);};
  $('#case-files').onclick=e=>{const b=e.target.closest('[data-proof]');if(b&&!b.disabled)selectCaseProof(+b.dataset.proof);};
  $('#case-decode').onclick=()=>{const p=caseState();if(!p.decoded.includes(1))p.decoded.push(1);selectCaseProof(1);};
- $('#case-question').onclick=()=>{const p=caseState();if(p.stage<2||p.selected!==2||p.witness>=2)return;p.witness=(p.witness||0)+1;if(p.witness===2)p.photo=true;selectCaseProof(2);};
+ $('#case-question').onclick=()=>{};
+ $('#case-prev').onclick=()=>selectCaseProof(caseState().selected-1);
+ $('#case-next').onclick=()=>selectCaseProof(caseState().selected+1);
+ $('#case-encounter').onclick=()=>{if(!caseEncounterReady())return;renderStreetWitness();$('#case-street-dialog').showModal();};
+ $('#case-street-close').onclick=()=>$('#case-street-dialog').close();
+ $('#case-street-question').onclick=()=>{
+  if(!caseEncounterReady()||S.over)return;
+  const p=caseState();p.witness=Math.min(2,(p.witness||0)+1);
+  if(p.witness===2){p.photo=true;if(!p.seen.includes(2))p.seen.push(2);p.selected=2;}
+  renderStreetWitness();caseChanged();
+ };
+ $('#case-street-book').onclick=()=>{$('#case-street-dialog').close();openCaseBoard();selectCaseProof(2);};
  $('#case-form').onsubmit=submitCase;
  $('#case-notes').oninput=e=>{caseState().notes=e.target.value.slice(0,2000);saveAll();};
  $('#case-close').onclick=()=>{if(caseState().stage>=2)$('#case-dialog').close();};
@@ -606,6 +649,7 @@ function initHome() {
   setInterval(saveAll, 2000);
 }
 function goHome() {
+  if($('#case-street-dialog').open)$('#case-street-dialog').close();
   if($('#case-dialog').open)$('#case-dialog').close();
   S.mode = null; $('#scr-game').dataset.casePhase='classic';
   clearInterval(S.tick);
@@ -646,7 +690,7 @@ function initPano() {
     if (S.povFrame) return;
     S.povFrame = requestAnimationFrame(() => { S.povFrame = 0; updateCompass(); });
   });
-  S.pano.addListener('position_changed', () => { updateMarker(); renderHints(); recordPath(); });
+  S.pano.addListener('position_changed', () => { updateMarker(); renderHints(); recordPath(); updateCaseEncounter(); });
   initMinimap();
 }
 
@@ -834,7 +878,7 @@ function showIntro(first) {
     if(S.startAt){openCaseBoard();return;}
     $('#intro-name').textContent='Dossier 001';
     $('#intro-city').textContent='Bureau des enquêtes';
-    $('#intro-story').textContent='Minuit. Une enveloppe anonyme vient d’être glissée sous la porte du bureau. À l’intérieur, quelques pages, un télégramme et le nom d’un témoin. À toi de retrouver le lieu avant ton rival.';
+    $('#intro-story').textContent='Minuit. Une enveloppe anonyme vient d’être glissée sous la porte du bureau. À l’intérieur, un carnet, une carte postale et le nom d’un témoin. À toi de retrouver le lieu avant ton rival.';
     $('#intro-hint').textContent='Aucune carte avant la première déduction. Aucun accès à la rue avant d’avoir identifié la ville.';
     $('#intro-photo').hidden=true;$('#intro-credit').hidden=true;
     $('#intro-tag').textContent='ENQUÊTE · PILOTE';
@@ -888,7 +932,8 @@ const elapsed = () => (S.startAt ? Math.max(0, Date.now() - S.startAt) : 0);
 function tickRound() {
   if (document.body.dataset.screen !== 'scr-game' || S.over) return;
   if (S.duel) renderOpp();
-  if(caseActive()&&$('#case-dialog').open){if(S.duel)$('#case-opp').textContent='Adversaire : '+(S.duel.opp.investigationProgress?.stage||0)+'/3 déductions';const p=caseState();const locked=Date.now()<p.lockedUntil;$('#case-answer').disabled=locked||p.stage>=3;$('#case-submit').disabled=locked||p.stage>=3;}
+  updateCaseEncounter();
+  if(caseActive()&&$('#case-dialog').open){if(S.duel)$('#case-opp').textContent='Adversaire : '+(S.duel.opp.investigationProgress?.stage||0)+'/3 déductions';const p=caseState();const locked=Date.now()<p.lockedUntil;$('#case-answer').disabled=locked||p.stage>=3||(p.stage===2&&!p.photo);$('#case-submit').disabled=locked||p.stage>=3;}
   const el = elapsed();
   $('#hud-clock').textContent = MON.fmtClock(el);
   $('#clock-arc').setAttribute('stroke-dashoffset', Math.min(100, 100 * el / MON.ROUND_MS));
@@ -1004,7 +1049,7 @@ function roundTimeout() {
   if (S.over) return;
   if (S.duel) { S.duel.timeout[S.duel.round] = true; endDuelRound(); } else soloEnd(null);
 }
-function stopRound() { if($('#case-dialog').open)$('#case-dialog').close(); S.over = true; clearInterval(S.tick); $('#intro').hidden = true; }
+function stopRound() { if($('#case-street-dialog').open)$('#case-street-dialog').close(); if($('#case-dialog').open)$('#case-dialog').close(); S.over = true; clearInterval(S.tick); $('#intro').hidden = true; }
 function quitGame() {
   if (S.duel) {
     // Adversaire parti ou injoignable : on sort tout de suite, sans question.
