@@ -967,3 +967,18 @@ button.mon-detail-thumb:focus-visible { outline:2px solid var(--gold); outline-o
 #hunt-active-popup{position:absolute;z-index:20;top:17%;left:50%;transform:translateX(-50%);max-width:85vw;width:max-content;padding:12px 20px;background:#191611ef;color:#ffd47c;border:1px solid #ffc43d;border-radius:10px;box-shadow:0 12px 30px #0008;font-weight:700;text-align:center;animation:hunt-mission-enter .25s ease-out}
 @keyframes hunt-mission-enter{from{opacity:0;transform:translate(-50%,-10px)}to{opacity:1;transform:translate(-50%,0)}}
 @media(prefers-reduced-motion:reduce){#hunt-active-popup{animation:none}.hunt-cooldown-track i{transition:none}}
+
+/* v45 — dernières découvertes compactes, sans étirer les cartes vides */
+#discoveries{grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr));gap:7px;align-items:start}
+#discoveries .dex-item{min-height:54px;padding:5px 8px;gap:7px;border-radius:8px;font-size:.81rem;transition:transform .18s ease,border-color .18s ease,background-color .18s ease}
+#discoveries .dex-item>span:not(.recent-thumb){min-width:0;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#discoveries .dex-item small{font-size:.72rem;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#discoveries .dex-item b{font-size:.76rem;flex:none}
+#discoveries .dex-item>img[data-cc]{width:19px;height:13px;flex:none}
+#discoveries .recent-thumb{position:relative;display:grid;place-items:center;flex:0 0 56px;width:56px;height:42px;border-radius:5px;background:#101114;color:#a98c54;overflow:hidden}
+#discoveries .recent-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:0;box-shadow:none}
+#discoveries .recent-thumb.loaded svg{visibility:hidden}
+@media(min-width:721px){#discoveries{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:720px){#discoveries{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){#discoveries{grid-template-columns:repeat(2,minmax(0,1fr))}#discoveries .dex-item{flex-wrap:wrap;gap:5px;padding:6px}#discoveries .recent-thumb{flex:0 0 100%;width:100%;height:64px}#discoveries .dex-item>span:not(.recent-thumb){flex:1 1 50%;font-size:.76rem}#discoveries .dex-item b{margin-left:auto}}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){#discoveries .dex-item:hover{transform:translateY(-2px)}}
