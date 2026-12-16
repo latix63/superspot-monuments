@@ -1813,6 +1813,28 @@ function saveBest(m, ms, shot) {
 // ---------------------------------------------------------------------
 //  Solo
 // ---------------------------------------------------------------------
+// Tirage par progression globale : jamais de doublon dans un même duel.
+function chooseFreshMonuments(pool,n,mine,other=[],recent=[],rnd=Math.random){
+ const own=new Set(mine),opp=new Set(other),last=new Set(recent);
+ const groups=[[],[],[]];
+ for(const m of pool)groups[Number(own.has(m.id))+Number(opp.has(m.id))].push(m);
+ const result=[];
+ for(const group of groups){
+  for(const tier of [group.filter(m=>!last.has(m.id)),group.filter(m=>last.has(m.id))]){
+   while(tier.length&&result.length<n)result.push(tier.splice(Math.floor(rnd()*tier.length),1)[0].id);
+  }
+ }
+ return result;
+}
+function discoveredIds(investigation=false){
+ const best=store.get(BEST_KEY)||{},solved=investigation?caseSolved():{};
+ return officialPool().filter(m=>best[m.id]||solved[m.id]).map(m=>m.id);
+}
+function chooseRoundOrder(n,investigation=false,other=[],recent=[]){
+ const pool=investigation?officialPool().filter(m=>CASES.byCase(m.id)):officialPool();
+ return chooseFreshMonuments(pool,n,discoveredIds(investigation),other,recent);
+}
+
 async function startSolo(diff, investigation=false, hunt=false, unlimited=$('#solo-time').value==='unlimited') {
   store.del(DUEL_KEY);
   S.duel = null; S.mode = 'solo'; S.solo = { diff, investigation, hunt, unlimited }; S.caseData=newCase(); S.huntFound=[];
@@ -1821,7 +1843,8 @@ async function startSolo(diff, investigation=false, hunt=false, unlimited=$('#so
     await loadMaps(S.key);
     initPano();
     const recent = store.get(RECENT_KEY) || [];
-    const id = investigation ? CASES.pickCase(caseSolved()).id : MON.drawMonuments(officialPool(), 1, recent)[0];
+    const id = chooseRoundOrder(1,investigation,[],recent)[0];
+    if(!id)throw Error('Aucun monument disponible pour ce mode.');
     store.set(RECENT_KEY, [id, ...recent].slice(0, Math.floor(officialPool().length / 2)));
     const m = byId(id);
     const [spawn, pic] = await Promise.all([findSpawn(m, diff), findMonumentView(m)]);
@@ -1968,17 +1991,17 @@ function renderLobby() {
     : `<div class="m-player waiting">${esc(tr(host ? 'En attente d\'un adversaire…' : 'Connexion à la salle…'))}</div>`;
   $('#lobby-players').innerHTML = host ? meRow + oppRow : oppRow + meRow;
   $('#lobby-host').hidden = !host;
-  $('#btn-go').disabled = !d.opp.name || d.launching;
+  $('#btn-go').disabled = !d.opp.name || d.launching || !Array.isArray(d.opp.discovered);
   $('#case-lobby-label').hidden=!d.cfg.investigation&&!d.cfg.hunt;
   $('#case-lobby-label').textContent=d.cfg.hunt?'Chasse aux indices · 4 indices cachés dans la rue à chaque manche':'Enquête · Dossier · Une manche';
   $('#lobby-status').textContent = host
-    ? tr(d.opp.name ? 'Tout le monde est là : lance la partie !' : 'Envoie le lien (ou le code) à ton adversaire et garde cette page ouverte.')
+    ? tr(d.opp.name ? (Array.isArray(d.opp.discovered)?'Tout le monde est là : lance la partie !':'Synchronisation du MonuDex adverse… (même version requise)') : 'Envoie le lien (ou le code) à ton adversaire et garde cette page ouverte.')
     : `${tr('En attente que l\'hôte lance la partie…')} (${tr('manches')} : ${d.cfg.rounds})`;
 }
 
 function packState() {
   const d = S.duel, r = d.round;
-  const o = { t: 'st', name: S.name, r, found: d.found, asked: d.asked, ready: d.ready, investigationProgress:caseProgress(), hunt: huntActive() ? huntScore() : undefined, huntPoints:huntActive()?huntPoints():undefined };
+  const o = { t: 'st', name: S.name, r, found: d.found, asked: d.asked, ready: d.ready, investigationProgress:caseProgress(), hunt: huntActive() ? huntScore() : undefined, huntPoints:huntActive()?huntPoints():undefined, discovered:discoveredIds(!!d.cfg.investigation), discoveryVersion:1 };
   if (d.role === 'host') {
     o.cfg = d.cfg;
     o.rounds = d.rounds.map((x) => ({ m: x.m, s: [x.spawn.pano, x.spawn.lat, x.spawn.lng, x.spawn.h, x.spawn.witness||null, x.spawn.clues||null], v: x.pic ? [x.pic.pano, x.pic.h, x.pic.p, x.pic.fov] : null }));
@@ -2010,6 +2033,7 @@ function onDuelMsg(m) {
     if (m.r === d.round && document.body.dataset.screen === 'scr-result') renderDuelResult();
   }
   if (m.t === 'st') {
+    if(m.discoveryVersion===1&&Array.isArray(m.discovered)){const valid=new Set(officialPool().map(x=>x.id));d.opp.discovered=[...new Set(m.discovered.filter(id=>typeof id==='string'&&valid.has(id)))];}
     if(Number.isFinite(m.hunt)&&m.r===d.round)d.opp.hunt=Math.max(0,Math.min(6,m.hunt|0));
     if(Number.isFinite(m.huntPoints)&&m.r===d.round)d.opp.huntPoints=Math.max(0,Math.min(2000,m.huntPoints|0));
     if(m.investigationProgress&&m.r===d.round)d.opp.investigationProgress={stage:Math.max(0,Math.min(3,+m.investigationProgress.stage||0)),proofs:Math.max(0,Math.min(4,+m.investigationProgress.proofs||0))};
@@ -2068,6 +2092,7 @@ function guestSync(m) {
 async function hostStart() {
   const d = S.duel;
   if (!d || d.role !== 'host' || d.launching) return;
+  if(!Array.isArray(d.opp.discovered)){toast('Attente de la progression adverse. Vérifiez que vous utilisez tous les deux la dernière version.');return;}
   d.cfg = { investigation:!!d.cfg.investigation, hunt:!!d.cfg.hunt, unlimited:$('#duel-time').value==='unlimited', rounds: d.cfg.investigation?1:+$('#duel-rounds').value, diff: $('#duel-diff').value };
   await hostPrepareRound(1);
 }
@@ -2082,7 +2107,8 @@ async function hostPrepareRound(r) {
     initPano();
     if (!d.rounds.length) {
       const recent = store.get(RECENT_KEY) || [];
-      d.order = d.cfg.investigation?[CASES.pickCase({}).id]:MON.drawMonuments(officialPool(), d.cfg.rounds, recent);
+      d.order = chooseRoundOrder(d.cfg.rounds,!!d.cfg.investigation,d.opp.discovered||[],recent);
+      if(d.order.length!==d.cfg.rounds)throw Error('Pas assez de monuments disponibles pour cette salle.');
       store.set(RECENT_KEY, [...d.order, ...recent].slice(0, Math.floor(officialPool().length / 2)));
     }
     const m = byId(d.order[r - 1]);
@@ -2233,7 +2259,7 @@ function saveDuel() {
   if (v) d.view = { ...v, r: d.round };
   store.set(DUEL_KEY, {
     code: d.code, role: d.role, id: d.id, oppName: d.opp.name, cfg: d.cfg, rounds: d.rounds, order: d.order, round: d.round,
-    startAt: d.startAt, synced: d.synced, found: d.found, asked: d.asked, timeout: d.timeout, ready: d.ready, path: Object.fromEntries(Object.entries(d.path).map(([k, v]) => [k, MON.simplifyPath(v, 800)])), oppPath: d.opp.path, oppFound: d.opp.found, oppAsked: d.opp.asked, oppReady: d.opp.ready,
+    startAt: d.startAt, synced: d.synced, found: d.found, asked: d.asked, timeout: d.timeout, ready: d.ready, path: Object.fromEntries(Object.entries(d.path).map(([k, v]) => [k, MON.simplifyPath(v, 800)])), oppDiscovered:d.opp.discovered, oppPath: d.opp.path, oppFound: d.opp.found, oppAsked: d.opp.asked, oppReady: d.opp.ready,
     view: d.view, caseData:d.cfg.investigation?S.caseData:null, huntFound:d.cfg.hunt?{ r: d.round, f: S.huntFound || [], lastHint:S.huntLastHint||0 }:null, t: Date.now(),
   });
 }
@@ -2246,7 +2272,7 @@ async function rejoinDuel(s) {
   leaveDuel(false);
   const d = newDuel(s.role, s.code, s.id);
   Object.assign(d, { huntSave:s.huntFound, caseData:s.caseData, cfg: s.cfg, rounds: s.rounds || [], order: s.order, startAt: s.startAt || {}, synced: s.synced || {}, found: s.found || {}, asked: s.asked || {}, timeout: s.timeout || {}, ready: s.ready || {}, path: s.path || {}, view: s.view });
-  Object.assign(d.opp, { name: s.oppName || '', found: s.oppFound || {}, asked: s.oppAsked || {}, ready: s.oppReady || {}, path: s.oppPath || {}, seen: Date.now() });
+  Object.assign(d.opp, { discovered:s.oppDiscovered, name: s.oppName || '', found: s.oppFound || {}, asked: s.oppAsked || {}, ready: s.oppReady || {}, path: s.oppPath || {}, seen: Date.now() });
   S.duel = d;
   S.mode = 'duel';
   connectDuel(d);
