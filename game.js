@@ -94,7 +94,113 @@ function dexCard(m, best) {
   if (!best[m.id]) {
     return `<div class="dex-item hidden-mon">${flag}<span class="dex-blur" aria-hidden="true"></span></div>`;
   }
-  return `<div class="dex-item got">${flag}<span>${esc(mText(m, 'name'))}<small>${esc(mText(m, 'city'))}</small></span><b>${MON.fmtClock(best[m.id])}</b></div>`;
+  return `<button type="button" class="dex-item got" data-monument="${esc(m.id)}" aria-haspopup="dialog">${flag}<span>${esc(mText(m, 'name'))}<small>${esc(mText(m, 'city'))}</small></span><b>${MON.fmtClock(best[m.id])}</b></button>`;
+}
+
+
+const DEX_SHOTS_KEY = 'superspot.mon.shots';
+const dexLabel = (fr, en) => LNG === 'fr' ? fr : en;
+const dexWikiCache = new Map();
+// Read actual Wikipedia infobox values, not the approximate gameplay dimensions.
+async function monumentWiki(m) {
+  if (!m.wiki) return null;
+  const [baseLang, baseTitle] = m.wiki.startsWith('fr:') ? ['fr', m.wiki.slice(3)] : ['en', m.wiki];
+  const api = (lang, params) => {
+    const url = new URL('https://' + lang + '.wikipedia.org/w/api.php');
+    url.search = new URLSearchParams({format:'json',origin:'*', ...params});
+    return fetch(url, {signal: AbortSignal.timeout(9000)}).then(r => {if (!r.ok) throw Error('Wikipedia'); return r.json();});
+  };
+  let lang = baseLang, title = baseTitle;
+  if (baseLang !== LNG) {
+    try {
+      const j = await api(baseLang, {action:'query',prop:'langlinks',lllang:LNG,titles:baseTitle,redirects:'1'});
+      const link = Object.values(j.query?.pages || {})[0]?.langlinks?.[0]?.['*'];
+      if (link) { lang = LNG; title = link; }
+    } catch (_) {}
+  }
+  const j = await api(lang,{action:'query',prop:'extracts|pageimages|info',exintro:'1',explaintext:'1',piprop:'thumbnail',pithumbsize:'700',inprop:'url',redirects:'1',titles:title});
+  const page = Object.values(j.query?.pages || {})[0];
+  if (!page || page.missing !== undefined) throw Error('Wikipedia');
+  const result = {lang, url:page.fullurl || ('https://' + lang + '.wikipedia.org/wiki/' + encodeURIComponent(title.replace(/ /g,'_'))), image:page.thumbnail?.source, intro:page.extract, rows:[]};
+  try {
+    const parsed = await api(lang,{action:'parse',page:page.title,prop:'text',disableeditsection:'1',disablelimitreport:'1'});
+    const doc = new DOMParser().parseFromString(parsed.parse?.text?.['*'] || '', 'text/html');
+    const box = doc.querySelector('table.infobox, table.infobox_v2, table.infobox_v3');
+    const allowed = /^(?:architecte(?:s)?|architect(?:s)?|artiste|artist|sculpteur|sculptor|designer|concepteur|ingénieur|engineer|construction|date de construction|début de la construction|fin de la construction|construction started|construction start|completed|completion|date d.inauguration|inauguration|inauguré(?:e)?|opened|opening date|date|year|année|built|built in|established|création|date de création|style|style architectural|architectural style|type|catégorie|genre|material|materials|matériau(?:x)?|medium|height|hauteur|length|longueur|width|largeur|dimensions|weight|poids|function|fonction|destination initiale|destination actuelle|designation|classement|protection|statut patrimonial|heritage designation|owner|propriétaire|number of floors|étages|floor count)$/i;
+    const seen = new Set();
+    if (box) for (const row of box.querySelectorAll('tr')) {
+      if (row.closest('table') !== box) continue;
+      const cells = Array.from(row.children).filter(el => /^(TH|TD)$/.test(el.tagName));
+      if (cells.length !== 2) continue;
+      for (const el of cells) el.querySelectorAll('sup, .reference, .noprint, .mw-editsection, style, script').forEach(n => n.remove());
+      for (const br of cells[1].querySelectorAll('br')) br.replaceWith(' · ');
+      const label = cells[0].textContent.trim().replace(/\s+/g,' ').replace(/\s*[:：]$/, '');
+      const value = cells[1].textContent.trim().replace(/\s+/g,' ');
+      if (!allowed.test(label) || !value || value.length > 240 || seen.has(label.toLowerCase())) continue;
+      seen.add(label.toLowerCase()); result.rows.push([label,value]);
+      if (result.rows.length >= 12) break;
+    }
+  } catch (_) {}
+  return result;
+}
+function openMonumentDetail(m) {
+  const best = store.get(BEST_KEY) || {};
+  if (!m || !best[m.id]) return;
+  const dialog = $('#monument-detail');
+  const title = mText(m, 'name');
+  const body = $('#monument-detail-body');
+  const wikiLang = m.wiki && m.wiki.startsWith('fr:') ? 'fr' : 'en';
+  const wikiTitle = m.wiki ? m.wiki.replace(/^fr:/,'') : '';
+  const fallbackWiki = wikiTitle ? 'https://' + wikiLang + '.wikipedia.org/wiki/' + encodeURIComponent(wikiTitle.replace(/ /g,'_')) : '';
+  const row = (k,v) => '<div class="mon-spec"><dt>' + esc(k) + '</dt><dd>' + esc(v) + '</dd></div>';
+  $('#monument-detail-title').textContent = title;
+  $('#close-monument-detail').textContent = dexLabel('Fermer','Close');
+  body.innerHTML = '<header class="mon-detail-head"><div class="mon-detail-thumb"><img id="mon-detail-image" alt="' + esc(title) + '" referrerpolicy="no-referrer" hidden><span id="mon-detail-image-status">' + esc(dexLabel('Photo en cours de chargement…','Loading photo…')) + '</span></div><div><div class="mon-detail-country"><img src="' + flagUrl(m.cc) + '" alt="" width="24" height="16"> ' + esc(countryName(m.cc)) + '</div><h2>' + esc(title) + '</h2><strong>' + esc(dexLabel('Monument photographié','Monument photographed')) + '</strong></div></header>' +
+    '<dl class="mon-specs">' + row(dexLabel('Ville','City'),mText(m,'city')) + row(dexLabel('Pays','Country'),countryName(m.cc)) + row(dexLabel('Meilleur temps','Best time'),MON.fmtClock(best[m.id])) + '</dl>' +
+    '<h3>' + dexLabel('Fiche technique','Fact sheet') + '</h3><dl class="mon-specs" id="mon-wiki-specs"></dl><p id="mon-wiki-status" class="mon-detail-muted">' + dexLabel('Chargement des caractéristiques Wikipédia…','Loading Wikipedia facts…') + '</p>' +
+    '<h3>' + dexLabel('Histoire','History') + '</h3><p id="mon-wiki-intro">' + esc(mText(m,'story')) + '</p>' +
+    '<div id="mon-personal-photo"></div><p class="mon-detail-source">' + dexLabel('Sources : ','Sources: ') + '<a id="mon-wiki-link" target="_blank" rel="noopener noreferrer" href="' + esc(fallbackWiki) + '">Wikipédia</a> · <a target="_blank" rel="noopener noreferrer" href="' + esc(mapsLink(m)) + '">Google Maps</a></p>';
+  const shot = (store.get(DEX_SHOTS_KEY) || {})[m.id];
+  if (shot && shot.pano && S.key) {
+    const el = $('#mon-personal-photo');
+    el.innerHTML = '<h3>' + dexLabel('Ta photo','Your photo') + '</h3><img class="mon-personal-shot" alt="' + esc(title) + '" referrerpolicy="no-referrer" src="' + esc(staticUrl(shot)) + '">';
+    el.querySelector('img').onerror = () => { el.hidden = true; };
+  }
+  dialog.dataset.monument = m.id;
+  if (!dialog.open) dialog.showModal();
+  body.scrollTop = 0;
+  if (!dexWikiCache.has(m.id)) {
+    const job = monumentWiki(m).catch(() => null);
+    dexWikiCache.set(m.id, job);
+    job.then(data => { if (!data) dexWikiCache.delete(m.id); });
+  }
+  const current = () => dialog.open && dialog.dataset.monument === m.id;
+  const showImage = src => {
+    if (!current()) return;
+    const img = $('#mon-detail-image'), status = $('#mon-detail-image-status');
+    if (!src) { if (img.hidden) status.textContent = dexLabel('Photo indisponible','Photo unavailable'); return; }
+    img.onload = () => { if (current()) {img.hidden = false;status.hidden = true;} };
+    img.onerror = () => { if (current()) {img.hidden = true;status.hidden = false;status.textContent = dexLabel('Photo indisponible','Photo unavailable');} };
+    img.src = src;
+  };
+  wikiPhoto(m).then(showImage);
+  dexWikiCache.get(m.id).then(data => {
+    if (!current()) return;
+    if (data) {
+      $('#mon-wiki-link').href = data.url;
+      $('#mon-wiki-link').textContent = 'Wikipédia (' + data.lang + ')';
+      if (data.image) showImage(data.image);
+      if (data.intro) {
+        const intro = data.intro.trim();
+        const cut = intro.length > 850 ? intro.lastIndexOf(' ',850) : -1;
+        $('#mon-wiki-intro').textContent = cut > 0 ? intro.slice(0,cut) + '…' : intro;
+      }
+      $('#mon-wiki-specs').innerHTML = data.rows.map(([k,v]) => row(k,v)).join('');
+    }
+    const status = $('#mon-wiki-status');
+    status.hidden = Boolean(data?.rows?.length);
+    status.textContent = dexLabel('Caractéristiques non disponibles automatiquement. Voir la source Wikipédia.','Facts unavailable automatically. See the Wikipedia source.');
+  });
 }
 
 function renderCollection() {
@@ -123,6 +229,10 @@ function renderDex() {
 function initCollection() {
   const dialog = $('#monudex');
   for (const grid of [$('#discoveries'), $('#dex-grid')]) {
+    grid.addEventListener('click', event => {
+      const card = event.target.closest('button[data-monument]');
+      if (card && grid.contains(card)) openMonumentDetail(byId(card.dataset.monument));
+    });
     grid.addEventListener('error', ({ target }) => {
       if (!target.matches('img[data-cc]')) return;
       const fallback = document.createElement('abbr');
@@ -146,6 +256,7 @@ function initCollection() {
     refresh();
   };
   $('#close-dex').onclick = () => dialog.close();
+  $('#close-monument-detail').onclick = () => $('#monument-detail').close();
 }
 
 function renderResume() {
@@ -656,9 +767,13 @@ function renderResultMap(m, spawn, lines) {
   $('#res-legend').innerHTML = [`<span><i style="background:#3ecf6e"></i>${esc(tr('Départ'))}</span>`, `<span><i style="background:#ffc43d"></i>${esc(mText(m, 'name'))}</span>`]
     .concat(lines.filter((l) => l.path && l.path.length).map((l) => `<span><i style="background:${l.color}"></i>${esc(l.name)} · ${fmtDist(MON.pathLength(l.path))}</span>`)).join('');
 }
-function saveBest(m, ms) {
+function saveBest(m, ms, shot) {
   const best = store.get(BEST_KEY) || {};
   const isBest = !best[m.id] || ms < best[m.id];
+  if (shot && shot.pano) {
+    const shots = store.get(DEX_SHOTS_KEY) || {};
+    if (isBest || !shots[m.id]) { shots[m.id] = shot; store.set(DEX_SHOTS_KEY, shots); }
+  }
   if (isBest) {
     best[m.id] = ms;
     store.set(BEST_KEY, best);
@@ -699,7 +814,7 @@ function soloEnd(found) {
   $('#res-photos').innerHTML = found ? photoHtml(found, S.name) : '';
   if (found) {
     const pts = MON.soloPoints(found.ms, S.req);
-    const best = saveBest(m, found.ms);
+    const best = saveBest(m, found.ms, found.shot);
     $('#res-title').textContent = `${mText(m, 'name')} — ${tr('photographié !')}`;
     $('#res-sub').textContent = `${tr('Temps')} ${MON.fmtClock(found.ms)}${best ? ` · ${tr('nouveau record !')}` : ''}`;
     $('#res-score').innerHTML = `<b>${pts.toLocaleString(window.LOC || 'fr-FR')}</b> ${esc(tr('points'))}${S.req ? ` <small>(${esc(tr('indices demandés :'))} ${S.req})</small>` : ''}`;
@@ -1034,7 +1149,7 @@ function renderDuelResult() {
     $('#res-title').textContent = `${oppName} ${tr('gagne la manche')}`;
     $('#res-sub').textContent = `${mText(m, 'name')} ${tr('photographié en')} ${MON.fmtClock((w === 'host' ? host : guest).ms)}.`;
   }
-  if (mine) saveBest(m, mine.ms);
+  if (mine) saveBest(m, mine.ms, mine.shot);
   $('#res-photos').innerHTML = photoHtml(mine, S.name) + photoHtml(theirs, oppName);
   const sc = duelScores();
   const last = r >= d.cfg.rounds;
