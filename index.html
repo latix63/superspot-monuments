@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="style.css?v=31">
+  <link rel="stylesheet" href="style.css?v=32">
 </head>
 <body data-screen="scr-home">
 
@@ -85,13 +85,14 @@
 
 <dialog id="case-dialog" aria-labelledby="case-title">
 <header class="case-head"><div><small>BUREAU DES ENQUÊTES · CONFIDENTIEL</small><h2 id="case-title">Dossier n°001</h2><p id="case-progress"></p></div><button class="m-btn" id="case-close" type="button" aria-label="Retour à Street View">×</button></header>
-<div id="case-board" class="case-board">
+<div id="case-board" class="case-board"><div id="case-chapter" class="case-chapter"></div><div id="case-steps" class="case-steps"><span>Pays</span><span>Ville</span><span>Identité</span><span>Photo</span></div><p id="case-opp" hidden></p>
 <nav id="case-files" aria-label="Pièces à conviction"><button type="button" data-proof="0">01 · Archives</button><button type="button" data-proof="1">02 · Télégramme</button><button type="button" data-proof="2">03 · Témoignage</button><button type="button" data-proof="3">04 · Architecte</button></nav>
-<section class="case-paper"><small>PIÈCE À CONVICTION · RECONSTITUTION LUDIQUE</small><h3 id="case-proof-title">Sélectionne une preuve</h3><p id="case-proof-text"></p><button id="case-decode" class="m-btn" type="button" hidden>Examiner</button><p id="case-decoded"></p></section>
+<section class="case-paper" id="case-paper"><small>PIÈCE À CONVICTION · RECONSTITUTION LUDIQUE</small><h3 id="case-proof-title">Sélectionne une preuve</h3><p id="case-proof-text"></p><button id="case-decode" class="m-btn" type="button" hidden>Examiner</button><p id="case-decoded"></p><div id="case-witness" hidden><div class="witness-profile"><svg viewBox="0 0 80 96" width="72" height="86" aria-label="Silhouette du photographe" role="img"><rect width="80" height="96" fill="#22201b"/><path d="M8 96Q8 62 30 59L30 49Q17 39 22 22Q40 5 58 22Q63 39 50 49L50 59Q72 62 72 96" fill="#a69b83"/><path d="M11 27H69L61 21L56 9H28L20 21Z" fill="#141411"/><path d="M31 64L40 83L49 64" stroke="#1b1915" stroke-width="5" fill="none"/></svg><div><strong>Le photographe</strong><small>Personnage fictif</small><p id="case-witness-text"></p></div></div><button id="case-question" type="button" class="m-btn">Interroger</button><img id="case-photo" alt="Photographie remise par le témoin" referrerpolicy="no-referrer" hidden><small id="case-photo-credit" hidden></small></div></section>
+<section id="case-city-map" hidden aria-label="Carte indicative des États-Unis"><small>CARTE DU PAYS · SCHÉMA NON À L’ÉCHELLE</small><svg viewBox="0 0 360 140" role="img" aria-label="Schéma des grandes régions des États-Unis"><path d="M38 28L93 36 147 32 195 42 225 33 267 37 310 20 326 46 299 69 277 83 263 116 238 96 205 92 179 110 150 87 108 78 86 66 64 77 43 58Z" fill="#4a4537" stroke="#bca374" stroke-width="2"/><g fill="#e7d6aa" font-size="12" text-anchor="middle"><text x="90" y="55">Ouest</text><text x="175" y="66">Centre</text><text x="265" y="55">Est</text><text x="180" y="104">Sud</text></g></svg><p>Le télégramme permet de préciser la ville. La carte interactive Street View sera accessible ensuite.</p></section>
 <form id="case-form"><label for="case-answer" id="case-answer-label">Pays recherché</label><div class="case-answer-row"><input id="case-answer" maxlength="100" autocomplete="off" placeholder="Ton hypothèse…"><button class="m-btn primary" id="case-submit">Vérifier</button></div></form>
 <p id="case-message" role="status"></p><small id="case-penalty"></small>
 <label for="case-notes">Carnet privé</label><textarea id="case-notes" maxlength="2000" rows="3" placeholder="Relie les indices, note tes hypothèses…"></textarea>
-<button id="case-done" class="m-btn primary" type="button" hidden>Identité confirmée · Chercher sur Street View</button>
+<button id="case-done" class="m-btn primary" type="button" hidden>Identité confirmée · Chercher sur Street View</button><button id="case-abandon" class="case-abandon" type="button">Abandonner l’enquête</button>
 </div></dialog>
 <dialog id="lot-dialog" class="m-dex" aria-labelledby="lot-title">
 <header><h2 id="lot-title">Lot 01 — Test</h2><button class="m-btn" id="lot-close" type="button">×</button></header>
@@ -280,7 +281,7 @@
 <script src="core.js?v=7" defer></script>
 <script src="data.js?v=9" defer></script>
 <script src="net.js?v=7" defer></script>
-<script src="game.js?v=31" defer></script>
+<script src="game.js?v=32" defer></script>
 <script src="sync.js?v=10" defer></script>
 </body>
 </html>
