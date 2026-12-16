@@ -1114,6 +1114,7 @@ const SOLO_HINT_AT=[60,120,240,360,480,600];
 const SOLO_HINT_SEQ=[0,1,2,4,5];
 function soloHintUnlocked(ms,asked){return Math.min(6,Math.max(SOLO_HINT_AT.filter(t=>ms>=t*1000).length,Number(asked)||0));}
 function soloHintNext(ms,asked){const n=soloHintUnlocked(ms,asked);return n===6?null:Math.max(0,SOLO_HINT_AT[n]*1000-ms);}
+const classicSoloPoints=()=>Math.max(0,5000-250*(S.req||0));
 function renderHuntControls(){
  const classic=classicSoloHints(),on=huntActive()||classic;
  $('#hunt-points').hidden=!on;$('#hunt-cooldown').hidden=!on;$('#hunt-score-panel').hidden=!on;
@@ -1123,7 +1124,7 @@ function renderHuntControls(){
  if(!on){$('#btn-hint').disabled=false;return;}
  if(classic){
   const n=soloHintUnlocked(hintEl(),S.asked),next=soloHintNext(hintEl(),S.asked),span=(SOLO_HINT_AT[n]-(SOLO_HINT_AT[n-1]||0))*1000;
-  $('#hunt-points').textContent=MON.soloPoints(unlimitedTime()?0:elapsed(),S.req).toLocaleString('fr-FR')+' pts';
+  $('#hunt-points').textContent=classicSoloPoints().toLocaleString('fr-FR')+' pts';
   $('#hunt-cooldown-text').textContent=next==null?'Tous les indices sont débloqués.':'⌛ '+MON.fmtClock(next+999)+' · indice gratuit';
   $('#hunt-cooldown-fill').style.width=(next==null?100:Math.max(0,Math.min(100,100*(1-next/span))))+'%';
   $('#btn-hint').disabled=!S.startAt||next==null;return;
@@ -2153,7 +2154,7 @@ function soloEnd(found) {
   const caseMs = caseReport(found);
   if (huntActive()) { const b = $('#res-case'); b.hidden = false; b.innerHTML = huntResultLine(); }
   if (found) {
-    const pts = huntActive()?huntPoints():MON.soloPoints(unlimitedTime()?0:(caseMs ?? found.ms), S.req);
+    const pts = huntActive()?huntPoints():classicSoloHints()?classicSoloPoints():MON.soloPoints(unlimitedTime()?0:(caseMs ?? found.ms), S.req);
     const best = saveBest(m, found.ms, found.shot);
     $('#res-title').textContent = `${mText(m, 'name')} — ${tr('photographié !')}`;
     $('#res-sub').textContent = `${tr('Temps')} ${MON.fmtClock(found.ms)}${best ? ` · ${tr('nouveau record !')}` : ''}`;
