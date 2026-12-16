@@ -1104,3 +1104,38 @@ button.mon-detail-thumb:focus-visible { outline:2px solid var(--gold); outline-o
 @media(min-width:721px){.hud-left>#hunt-mission{max-width:260px}}
 @media(max-width:720px){.hud-left>#hunt-mission{position:absolute;left:0;top:calc(100% + 78px);width:min(190px,46vw);max-height:24dvh;padding:7px 8px;font-size:.73rem}.hud-left:has(#hint-photo-wrap[hidden])>#hunt-mission{top:calc(100% + 6px)}#hunt-mission-skip{font-size:.69rem}#hunt-active-popup{width:min(310px,calc(100vw - 24px));padding:14px}}
 @media(prefers-reduced-motion:reduce){#hunt-active-popup.mission-enter{animation:none}.hunt-panel-chevron{transition:none}}
+
+/* v57 — chronomètre centré, score indépendant et missions aérées */
+.hud-top>.hud-center{display:flex;flex-direction:column;align-items:center;gap:12px;min-width:0;width:100%;pointer-events:none}
+.hud-center>.hud-compass,.hud-center>.hud-timer{pointer-events:auto}
+.hud-center>.hud-timer{padding:7px 15px;border:1px solid #ffc43d66;border-radius:var(--radius);background:linear-gradient(110deg,#ffc43d14,transparent 65%),#101115ec;box-shadow:0 6px 22px #0005}
+.hud-center>.hud-compass{width:100%;max-width:300px;align-self:center}
+#hud-right[hidden],#hunt-score-panel[hidden]{display:none}
+#hunt-score-panel{width:100%;min-width:0;text-align:left}
+#hunt-score-panel #hunt-points{margin:0 0 5px}
+#hunt-score-panel #hunt-cooldown{margin:4px 0 8px}
+#hunt-buy-slot #btn-hint{width:100%;white-space:normal;text-align:center}
+.hud-left>#hunt-mission{margin-top:20px}
+@media(min-width:721px){
+.hud-top>.hud-center{grid-column:2;grid-row:1}
+.hud-top>.hud-right{grid-column:3;grid-row:1}
+#scr-game.hunt-hud .hud-right{box-sizing:border-box;width:min(330px,100%);padding:10px 14px}
+#scr-game.hunt-hud .hints{top:155px;max-height:calc(100dvh - 375px)}
+#scr-game.hunt-hud:has(#hud-opp:not([hidden])) .hints{top:205px;max-height:calc(100dvh - 425px)}
+}
+@media(max-width:720px){
+.hud-top>.hud-center{grid-column:1;grid-row:2;gap:8px;align-items:center;max-width:100%}
+.hud-top>.hud-right{grid-column:2;grid-row:2;max-width:46vw;justify-self:end}
+.hud-center>.hud-timer{padding:5px 10px}
+.hud-center>.hud-timer svg{width:23px;height:23px}
+.hud-left>#hunt-mission{margin-top:0;top:calc(100% + 94px)}
+.hud-left:has(#hint-photo-wrap[hidden])>#hunt-mission{top:calc(100% + 16px)}
+#hunt-score-panel #hunt-points{font-size:1.05rem}
+#hunt-score-panel #hunt-cooldown{font-size:.65rem}
+#hunt-buy-slot #btn-hint{font-size:.68rem}
+}
+@media(min-width:561px) and (max-width:720px) and (max-height:580px){
+.hud-top>.hud-center{grid-column:2;grid-row:1}
+.hud-top>.hud-right{grid-column:3;grid-row:1}
+#scr-game.hunt-hud .hints:not(.collapsed){top:auto;bottom:55px;left:auto;right:12px;max-width:36vw;max-height:30dvh}
+}
