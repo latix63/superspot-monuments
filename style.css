@@ -502,3 +502,32 @@ input.m-name {
   background-attachment: scroll;
 }
 #scr-home .m-pitch { text-shadow: 0 2px 6px #000, 0 0 16px #000; }
+
+/* MonuDex : fiche de découverte, inspirée du CarDex */
+button.dex-item.got { cursor: pointer; color: var(--text); text-align: left; width: 100%; font-family: var(--ui); transition: border-color .15s, background-color .15s; }
+button.dex-item.got:hover, button.dex-item.got:focus-visible { border-color: var(--gold); outline: 1px solid var(--gold); }
+#monument-detail { color: var(--text); background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--gold); border-radius: 18px; width: min(520px, calc(100% - 24px)); max-width: none; max-height: 92dvh; padding: 0; margin: auto; overflow: hidden; box-shadow: 0 20px 70px #0009; color-scheme: dark; }
+#monument-detail[open] { display: flex; flex-direction: column; }
+#monument-detail::backdrop { background: #000a; }
+.mon-detail-sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+#monument-detail-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 22px 20px 16px; }
+.mon-detail-head { display: grid; grid-template-columns: minmax(100px, 35%) minmax(0,1fr); align-items:center; gap: 14px; margin-bottom: 14px; }
+.mon-detail-thumb { aspect-ratio: 16/10; display:grid; place-items:center; background:#0f1115; border-radius:6px; overflow:hidden; }
+.mon-detail-thumb img { width:100%; height:100%; object-fit:cover; }
+.mon-detail-thumb span { font-size:.75rem; color:var(--muted); text-align:center; padding:8px; }
+.mon-detail-country { display:flex; align-items:center; gap:6px; font-size:.85rem; color:var(--muted); }
+.mon-detail-country img { border-radius:2px; object-fit:cover; }
+.mon-detail-head h2 { font: italic 800 2rem/1 var(--display); text-transform:uppercase; margin:4px 0; overflow-wrap:anywhere; }
+.mon-detail-head strong { font-size:.86rem; color:var(--gold); }
+#monument-detail h3 { font: italic 800 1.3rem/1.1 var(--display); text-transform:uppercase; margin:18px 0 8px; }
+.mon-specs { margin:0; }
+.mon-spec { display:grid; grid-template-columns: 41% minmax(0,1fr); gap:8px; padding:5px 0; border-bottom:1px solid #ffffff0b; font-size:.9rem; }
+.mon-spec dt { color:var(--muted); }
+.mon-spec dd { margin:0; overflow-wrap:anywhere; }
+#monument-detail-body p { font-size:.88rem; line-height:1.55; margin:6px 0; overflow-wrap:anywhere; }
+.mon-detail-muted, .mon-detail-source { color:var(--muted); }
+#monument-detail-body .mon-detail-source { font-size:.76rem; margin-top:16px; }
+.mon-personal-shot { display:block; width:100%; height:auto; border-radius:8px; }
+#monument-detail footer { flex:none; padding:12px 20px; border-top:1px solid var(--line); background:var(--panel); }
+#close-monument-detail { width:100%; }
+@media(max-width:420px) { #monument-detail-body { padding:16px 14px; } .mon-detail-head h2 { font-size:1.65rem; } .mon-spec { font-size:.82rem; } }
