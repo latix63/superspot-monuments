@@ -1033,7 +1033,7 @@ function caseNewspaper(found,total,g){
 //  Codage dans S.huntFound : 100+j mission j réussie, 200+j mission j passée.
 // =====================================================================
 const huntActive=()=>S.mode==='solo'?!!S.solo?.hunt:S.mode==='duel'&&!!S.duel?.cfg.hunt;
-const MISSION_N=4,MISSION_R=170,MISSION_MODELS=['gemini-3.5-flash-lite','gemini-3.1-flash-lite'];
+const MISSION_N=6,MISSION_PLACES=4,MISSION_R=400,MISSION_MODELS=['gemini-3.5-flash-lite','gemini-3.1-flash-lite'];
 const MISSIONS=[
  {k:'boulangerie',name:'une boulangerie',osm:['shop','bakery|pastry'],what:'a bakery or pastry shop (boulangerie, pâtisserie, panadería, bakery…)'},
  {k:'pharmacie',name:'une pharmacie',osm:['amenity','pharmacy'],what:'a pharmacy or drugstore (green cross, farmacia, apotheke, drugstore…)'},
@@ -1045,7 +1045,15 @@ const MISSIONS=[
  {k:'bus',name:'un arrêt de bus',osm:['highway','bus_stop'],what:'a bus stop or tram stop (shelter, pole or sign)'},
  {k:'station',name:'une station-service',osm:['amenity','fuel'],what:'a gas / petrol station (pumps or fuel brand canopy)'},
  {k:'eglise',name:'une église ou un lieu de culte',osm:['amenity','place_of_worship'],what:'a church, temple, shrine, mosque or other place of worship (not the famous monument itself)'},
+ // Missions voitures (clin d'œil à SuperSpot) : partout dans les rues, sans cercle
+ {k:'rouge',car:1,name:'une voiture rouge',what:'a car whose body is clearly red'},
+ {k:'allemande',car:1,name:'une voiture allemande (BMW, Audi…)',what:'a car of a German brand (BMW, Mercedes-Benz, Audi, Volkswagen, Porsche, Opel), recognisable by its logo or design'},
+ {k:'moto',car:1,name:'une moto ou un scooter',what:'a motorbike or a scooter'},
+ {k:'utilitaire',car:1,name:'une camionnette ou un camion',what:'a van, delivery van or truck'},
+ {k:'taxi',car:1,name:'un taxi',what:'a taxi (roof sign or taxi livery)'},
 ];
+// Ordre des indices de la chasse : les textes d'abord, les aides précises (distance, boussole, zone) à la fin
+const HUNT_SEQ=[0,1,3,2,4,5];
 const OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
 function huntFound(){S.huntFound=S.huntFound||[];return S.huntFound;}
 const huntMissions=()=>(S.spawn?.clues||[]).slice(0,MISSION_N);
@@ -1070,6 +1078,11 @@ function renderHuntControls(){
 }
 const huntPhotoOn=()=>!huntActive()||missionsDone().length>=1;
 // Nombre d'indices visibles : le premier est donné au départ, puis une récompense = l'indice suivant
+// Indices affichés (entrées de MON.HINTS), dans l'ordre où on les a gagnés
+function shownHintList(){
+ if(huntActive())return HUNT_SEQ.slice(0,hintCount()).map(i=>MON.HINTS[i]);
+ return MON.HINTS.slice(0,hintCount());
+}
 function hintCount(){
  if(huntActive())return Math.min(MON.HINTS.length,Math.max(0,huntRewards()-1));
  return MON.hintsUnlocked(hintEl(),S.asked);
@@ -1088,30 +1101,34 @@ async function overpass(q){
 // Missions de la manche : de vrais lieux à 120–1000 m du départ, un par type, 4 types différents
 async function prepareHuntClues(spawn,m){
  if(Array.isArray(spawn.clues)&&spawn.clues.length&&spawn.clues.every(c=>c.z!=null))return spawn.clues;
- const R=1000,a=`(around:${R},${spawn.lat.toFixed(5)},${spawn.lng.toFixed(5)})`;
- const q='[out:json][timeout:25];'+MISSIONS.map(x=>`nwr${a}[${x.osm[0]}~"^(${x.osm[1]})$"];out center 40;`).join('');
+ const R=1200,a=`(around:${R},${spawn.lat.toFixed(5)},${spawn.lng.toFixed(5)})`;
+ const q='[out:json][timeout:25];'+MISSIONS.filter(x=>x.osm).map(x=>`nwr${a}[${x.osm[0]}~"^(${x.osm[1]})$"];out center 40;`).join('');
  let places=[];
  try{
   const data=await overpass(q);
   places=(data.elements||[]).map(e=>{
    const lat=e.lat??e.center?.lat,lng=e.lon??e.center?.lon,t=e.tags||{};
-   const k=MISSIONS.findIndex(x=>new RegExp('^('+x.osm[1]+')$').test(t[x.osm[0]]||''));
+   const k=MISSIONS.findIndex(x=>x.osm&&new RegExp('^('+x.osm[1]+')$').test(t[x.osm[0]]||''));
    return {lat,lng,k};
   }).filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&p.k>=0);
  }catch(e){console.warn('Overpass indisponible : missions sans cercle',e);}
- const types=MISSIONS.map((_,k)=>places.filter(p=>p.k===k&&MON.distance(p,spawn)>=120&&MON.distance(p,spawn)<=R&&MON.distance(p,m)>=90)).map((list,k)=>({k,list}));
+ const types=MISSIONS.map((_,k)=>places.filter(p=>p.k===k&&MON.distance(p,spawn)>=150&&MON.distance(p,spawn)<=R&&MON.distance(p,m)>=90)).map((list,k)=>({k,list}));
  const shuffled=a=>a.map(x=>[Math.random(),x]).sort((p,q)=>p[0]-q[0]).map(x=>x[1]);
  const clues=[];
  for(const {k,list} of shuffled(types.filter(t=>t.list.length))){
-  if(clues.length>=MISSION_N)break;
+  if(clues.length>=MISSION_PLACES)break;
   const p=list[Math.floor(Math.random()*list.length)];
   clues.push({pano:'',lat:+p.lat.toFixed(6),lng:+p.lng.toFixed(6),k,z:1});
  }
  // Pas assez de lieux connus : on complète avec des missions sans cercle
- for(const k of shuffled(MISSIONS.map((_,k)=>k).filter(k=>k!==7&&k!==8))){
-  if(clues.length>=MISSION_N)break;
+ for(const k of shuffled(MISSIONS.map((_,k)=>k).filter(k=>k!==7&&k!==8&&!MISSIONS[k].car))){
+  if(clues.length>=MISSION_PLACES)break;
   if(!clues.some(c=>c.k===k))clues.push({pano:'',lat:spawn.lat,lng:spawn.lng,k,z:0});
  }
+ // 2 missions voitures, glissées en 2e et 5e position
+ const cars=shuffled(MISSIONS.map((x,k)=>x.car?k:-1).filter(k=>k>=0)).slice(0,MISSION_N-clues.length).map(k=>({pano:'',lat:spawn.lat,lng:spawn.lng,k,z:0}));
+ if(cars[0])clues.splice(1,0,cars[0]);
+ if(cars[1])clues.splice(4,0,cars[1]);
  spawn.clues=clues;return clues;
 }
 function currentMission(){
@@ -1132,7 +1149,7 @@ function renderMission(){
  $('#hunt-mission-list').innerHTML=huntMissions().map((c,j)=>`<li class="${missionsDone().includes(j)?'done':m?.j===j?'active':''}">${missionsDone().includes(j)?'✓':m?.j===j?'●':'○'} ${esc(MISSIONS[c.k%MISSIONS.length].name)}</li>`).join('');
  const missionKey=m?String(m.j):'';
  if(S.huntPopupKey!==missionKey){S.huntPopupKey=missionKey;if(m){const pop=$('#hunt-active-popup');pop.textContent='Mission '+(done+1)+'/'+total+' · Photographier '+m.name;pop.hidden=false;clearTimeout(S.huntActiveT);S.huntActiveT=setTimeout(()=>pop.hidden=true,4500);}}
- $('#hunt-mission-text').innerHTML=m?`📸 <b>Mission ${done+1}/${total}</b> : photographie <b>${esc(m.name)}</b>.`+(m.c.z?' Il y en a dans le <b>cercle doré</b> de ta carte.':' Cherche dans les rues autour de toi.')+(done+(S.asked||0)?'':' Réussis-la pour gagner la photo du monument.'):`📸 Missions réussies : ${done}/${total}`;
+ $('#hunt-mission-text').innerHTML=m?`📸 <b>Mission ${done+1}/${total}</b> : photographie <b>${esc(m.name)}</b>.`+(m.car?' Ouvre l’œil dans les rues, il y en a forcément.':m.c.z?' Il y en a dans le <b>grand cercle doré</b> de ta carte.':' Cherche dans les rues autour de toi.')+(done+(S.asked||0)?'':' Réussis-la pour gagner la photo du monument.'):`📸 Missions réussies : ${done}/${total}`;
  $('#hunt-mission-skip').hidden=!m||!!S.missionBusy||total-done<2;
 }
 function skipMission(){const m=currentMission();if(!m||S.missionBusy)return;huntFound().push(200+m.j);renderMission();updateHuntMap();saveAll();sfx('page');}
@@ -1164,8 +1181,8 @@ function huntPhotoSrc(){
 function rewardText(){
  const r=huntRewards();
  if(r===1)return 'la photo du monument (en haut à gauche)';
- const h=MON.HINTS[hintCount()-1];
- if(!h||r>MON.HINTS.length)return '';
+ const h=shownHintList().at(-1);
+ if(!h||r>MON.HINTS.length+1)return '';
  return h.type==='text'?'« '+mText(S.m,'hints')[h.i]+' »':h.type==='distance'?'la distance jusqu’au monument':h.type==='compass'?'la direction du monument sur la boussole':'la zone du monument sur ta carte';
 }
 async function shotBase64(shot){
@@ -1575,7 +1592,7 @@ function showIntro(first) {
     $('#intro-name').textContent='Dossier '+curCase().no;
     $('#intro-city').textContent='Bureau des enquêtes';
     $('#intro-story').textContent=curCase().intro;
-    $('#intro-hint').textContent='Déduis le pays, puis la ville, interroge le témoin et identifie le monument. Chaque fausse piste coûte 45 s, chaque coup de loupe 30 s.';
+    document.querySelector('.intro-hint b').textContent=tr('Indice :');$('#intro-hint').textContent='Déduis le pays, puis la ville, interroge le témoin et identifie le monument. Chaque fausse piste coûte 45 s, chaque coup de loupe 30 s.';
     $('#intro-photo').hidden=true;$('#intro-credit').hidden=true;
     $('#intro-tag').textContent='ENQUÊTE · '+(S.duel?'DUEL':'SOLO');
     if(!caseState().coldDone){coldOpen().then(()=>showIntro(first));return;}
@@ -1586,7 +1603,8 @@ function showIntro(first) {
   $('#intro-name').textContent = mText(m, 'name');
   $('#intro-city').textContent = mText(m, 'city');
   $('#intro-story').textContent = mText(m, 'story');
-  $('#intro-hint').textContent = mText(m, 'hints')[0] + (huntActive() ? ' — Les indices restent verrouillés avant la première mission. Réussis des missions photo (une pharmacie, une boulangerie… dans le cercle doré de ta carte) : Gemini vérifie ta photo. La première mission réussie te donne la photo du monument, les suivantes les indices.' : '');
+  document.querySelector('.intro-hint b').textContent = huntActive() ? 'Chasse :' : tr('Indice :');
+  $('#intro-hint').textContent = huntActive() ? 'Aucun indice pour l’instant, juste la ville. Réussis des missions photo (une pharmacie dans le grand cercle doré de ta carte, une voiture rouge…) : Gemini vérifie ta photo. La première mission réussie te donne la photo du monument, les suivantes les indices, du plus vague au plus précis.' : mText(m, 'hints')[0];
   const img = $('#intro-photo'), credit = $('#intro-credit');
   img.hidden = true;
   credit.hidden = true;
@@ -1687,7 +1705,8 @@ function renderHints() {
   const n = hintCount();
   renderMission(); S.shownHints = n;
   const pos = panoPos();
-  const items = MON.HINTS.slice(0, n).map((h) => {
+  const shown = shownHintList();
+  const items = shown.map((h) => {
     if (h.type === 'text') return `<li>${esc(mText(S.m, 'hints')[h.i])}</li>`;
     if (h.type === 'distance') return `<li class="live">${esc(tr('Distance à vol d\'oiseau :'))} <b>${pos ? fmtDist(MON.distance(pos, S.m)) : '?'}</b></li>`;
     if (h.type === 'compass') return `<li class="live">${esc(tr('La flèche rouge de la boussole montre la direction du monument.'))}</li>`;
@@ -1695,9 +1714,9 @@ function renderHints() {
   });
   $('#hint-list').innerHTML = items.join('')+(huntActive()?MON.HINTS.slice(n).map((_,i)=>`<li class="locked-hint" aria-label="Indice verrouillé"><span aria-hidden="true">Indice mystérieux à découvrir</span> 🔒</li>`).join(''):'');
   renderHuntControls();
-  const compass = n > MON.HINTS.findIndex((h) => h.type === 'compass');
+  const compass = shown.some((h) => h.type === 'compass');
   $('#compass-target').hidden = !compass;
-  const zoneOn = n > MON.HINTS.findIndex((h) => h.type === 'zone');
+  const zoneOn = shown.some((h) => h.type === 'zone');
   if (zoneOn && !S.zone && S.map) {
     const z = MON.zoneCircle(S.m, seeded(S.m.id + S.spawn.pano));
     S.zone = new google.maps.Circle({ map: S.map, center: z.center, radius: z.radius, strokeColor: '#ff3b3b', strokeWeight: 2, fillColor: '#ff3b3b', fillOpacity: 0.12, clickable: false });
