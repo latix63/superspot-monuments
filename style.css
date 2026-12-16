@@ -496,7 +496,7 @@ input.m-name {
 
 /* Fond panoramique de l'accueil uniquement ; les cartes restent intactes. */
 #scr-home {
-  background: linear-gradient(rgba(5, 9, 17, .82), rgba(5, 9, 17, .88)),
+  background: linear-gradient(rgba(5, 9, 17, .75), rgba(5, 9, 17, .81)),
     url("img/home-monuments-bg.webp") center center / cover no-repeat,
     var(--bg);
   background-attachment: scroll;
