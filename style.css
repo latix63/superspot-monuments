@@ -62,7 +62,7 @@ select {
 .m-main { --card-padding: 16px; }
 .m-cards, .home-extras { max-width: 1200px; margin-inline: auto; }
 /* Même retrait que les commandes des cartes, bordure comprise. */
-.home-extras { padding-inline: calc(var(--card-padding) + 1px); }
+.home-extras { padding-inline: 0; }
 .home-extras .m-key { padding-block: 10px; }
 .home-extras .m-dex { margin-top: 14px; padding: 14px 16px; }
 .home-extras .dex-item { min-height: 56px; padding-block: 7px; }
