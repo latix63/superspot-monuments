@@ -1080,3 +1080,6 @@ button.mon-detail-thumb:focus-visible { outline:2px solid var(--gold); outline-o
 @supports (interpolate-size:allow-keywords) and selector(details::details-content){#settings .m-key{interpolate-size:allow-keywords}#settings .m-key::details-content{block-size:0;overflow:clip;transition:block-size .28s ease,content-visibility .28s allow-discrete}#settings .m-key[open]::details-content{block-size:auto}}}
 @media(max-width:420px){#settings .key-controls{flex-wrap:wrap}#settings .key-controls input{flex-basis:100%}#settings .key-controls button{width:100%}}
 @media(prefers-reduced-motion:reduce){#settings .m-key,#settings .m-key summary::after,#settings .m-key summary .symbol,#settings .key-controls button{transition:none;animation:none}}
+
+/* v52 — première récompense photographique dans les indices */
+#hunt-photo-index{margin:6px 0 8px;font-size:.86rem}#hunt-photo-index>span{display:block;margin-bottom:5px}#hunt-photo-index .locked-hint{color:#aaa;padding:4px 0}#hunt-photo-index .locked-hint span{filter:blur(4px);user-select:none}#hunt-photo-wrap{width:100%;margin:4px 0}#hunt-photo-wrap #hint-photo-btn{width:100%;max-width:230px}#hunt-photo-wrap #hint-photo-btn img{height:clamp(72px,12vh,110px);object-fit:contain}#hunt-photo-index:not([hidden])+#hint-list{counter-reset:list-item 1}#hunt-mission-list li:not(.done):not(.active){opacity:.7}
