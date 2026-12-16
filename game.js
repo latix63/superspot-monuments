@@ -1108,13 +1108,21 @@ const huntPoints=()=>Math.max(0,2000-(S.asked||0)*HUNT_COST);
 const huntRewards=()=>missionsDone().length?missionsDone().length+(S.asked||0):0;
 const huntWait=()=>Math.max(0,HUNT_COOLDOWN-(elapsed()-(S.huntLastHint||0)));
 const canBuyHunt=()=>missionsDone().length>0&&huntWait()===0&&huntPoints()>=HUNT_COST&&hintCount()<MON.HINTS.length;
+const classicSoloHints=()=>S.mode==='solo'&&!!S.solo&&!S.solo.hunt&&!S.solo.investigation&&!S.solo.testId;
 function renderHuntControls(){
- const on=huntActive();
+ const hunt=huntActive(),classic=classicSoloHints(),on=hunt||classic;
  $('#hunt-points').hidden=!on;$('#hunt-cooldown').hidden=!on;$('#hunt-score-panel').hidden=!on;
  const slot=$(on?'#hunt-buy-slot':'#classic-hint-slot'),hintBtn=$('#btn-hint');if(hintBtn.parentElement!==slot)slot.append(hintBtn);
  $('#hud-right').hidden=!on&&!S.duel;
  $('#scr-game').classList.toggle('hunt-hud',on);
  if(!on){$('#btn-hint').disabled=false;return;}
+ if(classic){
+  const next=MON.nextHintIn(hintEl(),S.asked),n=hintCount(),at=MON.HINTS[n]?.at||0,prev=MON.HINTS[n-1]?.at||0;
+  $('#hunt-points').textContent=MON.soloPoints(unlimitedTime()?0:elapsed(),S.req).toLocaleString('fr-FR')+' pts';
+  $('#hunt-cooldown-text').textContent=next==null?'Tous les indices sont débloqués.': '⌛ '+MON.fmtClock(next+999)+' · indice gratuit';
+  $('#hunt-cooldown-fill').style.width=(next==null?100:Math.max(0,Math.min(100,100*(1-next/Math.max(1000,(at-prev)*1000)))))+'%';
+  $('#btn-hint').disabled=!S.startAt||next==null;return;
+ }
  $('#hunt-points').textContent=huntPoints().toLocaleString('fr-FR')+' pts';
  const wait=huntWait(),btn=$('#btn-hint');
  btn.disabled=!canBuyHunt();
@@ -1858,7 +1866,7 @@ function tickRound() {
     return;
   }
   const next = MON.nextHintIn(hel, S.asked);
-  $('#hint-next').textContent = next == null ? tr('Tous les indices sont débloqués.') : `${tr('Prochain indice dans')} ${MON.fmtClock(next * hintScale() + 999)}`;
+  $('#hint-next').textContent = classicSoloHints() ? (next==null?tr('Tous les indices sont débloqués.'):'Les indices se débloquent automatiquement ou à l’achat.') : next == null ? tr('Tous les indices sont débloqués.') : `${tr('Prochain indice dans')} ${MON.fmtClock(next * hintScale() + 999)}`;
   $('#btn-hint').hidden = next == null;
   if (!unlimitedTime()&&(caseActive() ? hel * CASE_HINT_SCALE : el) >= MON.ROUND_MS) roundTimeout();
 }
@@ -1884,7 +1892,7 @@ function renderHints() {
   renderTargetPreview();
   if(caseActive()&&caseState().stage<3){$('#hint-list').replaceChildren();$('#compass-target').hidden=true;return;}
   const n = hintCount();
-  $('#hint-list').start=huntActive()?2:1;
+  $('#hint-list').start=(huntActive()||classicSoloHints())?2:1;
   renderMission(); S.shownHints = n;
   const pos = livePanoPos();
   const shown = shownHintList();
@@ -1894,8 +1902,8 @@ function renderHints() {
     if (h.type === 'compass') return `<li class="live">${esc(tr('La flèche rouge de la boussole montre la direction du monument.'))}</li>`;
     return `<li class="live">${esc(tr('Le monument est dans le cercle rouge de la carte.'))}</li>`;
   });
-  $('#hint-list').innerHTML = items.join('')+(huntActive()?MON.HINTS.slice(n).map(()=>`<li class="locked-hint" aria-label="Indice verrouillé"><span aria-hidden="true">Indice mystérieux à découvrir</span> 🔒</li>`).join(''):'');
-  $('#hunt-photo-index').hidden=!huntActive();$('#hunt-photo-lock').hidden=huntPhotoOn();$('#hunt-photo-unlocked').hidden=!huntPhotoOn();
+  $('#hint-list').innerHTML = items.join('') +((huntActive()||classicSoloHints())?MON.HINTS.slice(n).map(()=>`<li class="locked-hint" aria-label="Indice verrouillé"><span aria-hidden="true">Indice mystérieux à découvrir</span> 🔒</li>`).join(''):'');
+  $('#hunt-photo-index').hidden=!(huntActive()||classicSoloHints());$('#hunt-photo-lock').hidden=huntPhotoOn();$('#hunt-photo-unlocked').hidden=!huntPhotoOn();
   renderHuntControls();
   const compass = shown.some((h) => h.type === 'compass');
   $('#compass-target').hidden = !compass;
@@ -1905,7 +1913,7 @@ function renderHints() {
     S.zone = new google.maps.Circle({ map: S.map, center: z.center, radius: z.radius, strokeColor: '#ff3b3b', strokeWeight: 2, fillColor: '#ff3b3b', fillOpacity: 0.12, clickable: false });
     S.map.setZoom(15); S.fitZone?.(S.zone);
   }
-  $('#btn-hint').textContent = huntActive() ? 'Acheter un indice (−250 pts)' : tr(S.duel ? 'Indice maintenant (pour vous deux)' : 'Indice maintenant (−250 pts)');
+  $('#btn-hint').textContent = (huntActive()||classicSoloHints()) ? 'Acheter un indice (−250 pts)' : tr(S.duel ? 'Indice maintenant (pour vous deux)' : 'Indice maintenant (−250 pts)');
   updateCompass();
 }
 // Même cercle chez les deux joueurs : hasard tiré du monument et de l'heure de départ
