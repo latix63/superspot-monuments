@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="style.css?v=37">
+  <link rel="stylesheet" href="style.css?v=38">
 </head>
 <body data-screen="scr-home">
 
@@ -193,7 +193,7 @@
 
   <div class="minimap" id="minimap"><div id="minimap-map"></div><div class="minimap-zoom"><button type="button" id="btn-minimap-in" aria-label="Zoomer sur la carte">+</button><button type="button" id="btn-minimap-out" aria-label="Dézoomer la carte">−</button></div><button class="minimap-size" id="btn-minimap-size" type="button" aria-label="Agrandir la mini-carte" aria-pressed="false"><span aria-hidden="true">⤢</span></button></div>
 
-  <div id="case-noir" aria-hidden="true"></div><div id="case-street-signal" hidden><i id="case-street-arrow" aria-hidden="true">↑</i><span id="case-street-distance"></span></div><button id="case-encounter" type="button" hidden aria-label="Approcher ou interroger le témoin fictif"><svg viewBox="0 0 90 170" aria-hidden="true"><ellipse cx="45" cy="164" rx="26" ry="5" fill="#0007"/><path d="M27 92L20 154 33 158 45 113 57 158 70 154 62 92Z" fill="#242424"/><path d="M26 50Q45 40 64 50L75 94 63 100 59 73 58 112 32 112 31 73 27 100 15 94Z" fill="#463c30" stroke="#d7bb8c" stroke-width="1"/><ellipse cx="45" cy="29" rx="15" ry="18" fill="#b99472"/><path d="M23 27H67L59 20 55 8H35L31 20Z" fill="#292724"/><rect x="34" y="65" width="23" height="16" rx="2" fill="#171717" stroke="#ccb690"/><circle cx="45" cy="73" r="5" fill="#918578"/></svg><span>Interroger</span></button><div class="hud-bottom">
+  <div id="case-noir" aria-hidden="true"></div><div id="case-cold" class="case-cold" hidden></div><div id="case-phone" class="case-phone" role="dialog" aria-label="Appel du témoin" hidden></div><div id="case-street-signal" hidden><i id="case-street-arrow" aria-hidden="true">↑</i><span id="case-street-distance"></span></div><button id="case-encounter" type="button" hidden aria-label="Approcher ou interroger le témoin fictif"><svg viewBox="0 0 90 170" aria-hidden="true"><ellipse cx="45" cy="164" rx="26" ry="5" fill="#0007"/><path d="M27 92L20 154 33 158 45 113 57 158 70 154 62 92Z" fill="#242424"/><path d="M26 50Q45 40 64 50L75 94 63 100 59 73 58 112 32 112 31 73 27 100 15 94Z" fill="#463c30" stroke="#d7bb8c" stroke-width="1"/><ellipse cx="45" cy="29" rx="15" ry="18" fill="#b99472"/><path d="M23 27H67L59 20 55 8H35L31 20Z" fill="#292724"/><rect x="34" y="65" width="23" height="16" rx="2" fill="#171717" stroke="#ccb690"/><circle cx="45" cy="73" r="5" fill="#918578"/></svg><span>Interroger</span></button><div class="hud-bottom">
     <button class="m-btn round" id="btn-zoom-out" type="button" aria-label="Dézoomer">−</button>
     <button class="shutter" id="btn-shoot" type="button" aria-label="Prendre la photo (Espace)"><span></span></button>
     <button class="m-btn round" id="btn-zoom-in" type="button" aria-label="Zoomer">+</button>
@@ -282,8 +282,9 @@
 <script src="core.js?v=7" defer></script>
 <script src="data.js?v=9" defer></script>
 <script src="net.js?v=7" defer></script>
-<script src="cases.js?v=37" defer></script>
-<script src="game.js?v=37" defer></script>
+<script src="cases.js?v=38" defer></script>
+<script src="game.js?v=38" defer></script>
 <script src="sync.js?v=10" defer></script>
+<div id="case-news" class="case-news" role="dialog" aria-label="Une du journal" hidden></div>
 </body>
 </html>
