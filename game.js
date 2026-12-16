@@ -1051,6 +1051,48 @@ const MISSIONS=[
  {k:'moto',car:1,name:'une moto ou un scooter',what:'a motorbike or a scooter'},
  {k:'utilitaire',car:1,name:'une camionnette ou un camion',what:'a van, delivery van or truck'},
  {k:'taxi',car:1,name:'un taxi',what:'a taxi (roof sign or taxi livery)'},
+{"k":"coiffeur","name":"un salon de coiffure","osm":["shop","hairdresser|barber"],"what":"a hair salon or barber shop storefront","level":2},
+{"k":"fleuriste","name":"un fleuriste","osm":["shop","florist"],"what":"a florist storefront or flower shop","level":2},
+{"k":"librairie","name":"une librairie","osm":["shop","books"],"what":"a bookshop storefront","level":3},
+{"k":"poste","name":"un bureau de poste","osm":["amenity","post_office"],"what":"a post office entrance or official postal sign","level":3},
+{"k":"velo-shop","name":"un magasin de vélos","osm":["shop","bicycle"],"what":"a bicycle shop storefront","level":3},
+{"k":"cinema","name":"un cinéma","osm":["amenity","cinema"],"what":"a cinema entrance or cinema marquee","level":3},
+{"k":"boucherie","name":"une boucherie","osm":["shop","butcher"],"what":"a butcher shop storefront","level":2},
+{"k":"glacier","name":"un glacier","osm":["amenity","ice_cream"],"what":"an ice cream shop storefront","level":2},
+{"k":"marche","name":"un marché","osm":["amenity","marketplace"],"what":"an outdoor market with stalls or a signed market entrance","level":3},
+{"k":"bibliotheque","name":"une bibliothèque","osm":["amenity","library"],"what":"a public library entrance or sign","level":3},
+{"k":"mairie","name":"une mairie","osm":["amenity","townhall"],"what":"a town hall or municipal administration building with identifying features","level":3},
+{"k":"fontaine","name":"une fontaine","osm":["amenity","fountain"],"what":"a recognisable fountain with basin or water jets","level":3},
+{"k":"pizzeria","name":"une pizzeria","osm":["cuisine","pizza"],"what":"a visibly identifiable pizza restaurant or pizzeria storefront","level":2,"countries":["IT"]},
+{"k":"gelateria","name":"une gelateria","osm":["cuisine","ice_cream"],"what":"an Italian ice cream shop or gelateria storefront","level":3,"countries":["IT"]},
+{"k":"sushi","name":"un restaurant de sushis","osm":["cuisine","sushi"],"what":"a recognisable sushi restaurant storefront","level":3,"countries":["JP"]},
+{"k":"ramen","name":"un restaurant de ramen","osm":["cuisine","ramen"],"what":"a recognisable ramen restaurant storefront","level":3,"countries":["JP"]},
+{"k":"tapas","name":"un bar à tapas","osm":["cuisine","tapas"],"what":"a visibly identifiable tapas bar","level":3,"countries":["ES"]},
+{"k":"pub","name":"un pub","osm":["amenity","pub"],"what":"a pub with a recognisable exterior sign","level":2,"countries":["GB","IE"]},
+{"k":"churrasco","name":"une churrascaria","osm":["cuisine","churrasco|barbecue"],"what":"a recognisable Brazilian churrascaria restaurant storefront","level":3,"countries":["BR"]},
+{"k":"patisserie","name":"une pâtisserie","osm":["shop","pastry"],"what":"a recognisable pastry shop storefront","level":3,"countries":["FR","BE"]},
+{"k":"kebab","name":"un restaurant de kebabs","osm":["cuisine","kebab"],"what":"a recognisable kebab restaurant storefront","level":2,"countries":["TR","DE"]},
+{"k":"fishchips","name":"un fish and chips","osm":["cuisine","fish_and_chips"],"what":"a recognisable fish and chips shop storefront","level":3,"countries":["GB","IE"]},
+{"k":"tram","name":"un tramway ou son arrêt","osm":["railway","tram_stop"],"what":"a tram or a clearly marked tram stop","level":3},
+{"k":"ferry","name":"un embarcadère","osm":["amenity","ferry_terminal"],"what":"an outdoor ferry landing or clearly marked ferry terminal entrance","level":3},
+{"k":"panneau","name":"un panneau de circulation","street":1,"what":"a clearly visible road traffic sign","level":1},
+{"k":"passage","name":"un passage piéton","street":1,"what":"a marked pedestrian crossing on the road","level":1},
+{"k":"lampadaire","name":"un lampadaire public","street":1,"what":"a street lamp on a public street","level":1},
+{"k":"velo","name":"un vélo stationné","street":1,"what":"a clearly visible parked bicycle","level":1},
+{"k":"banc","name":"un banc public","street":1,"what":"a public bench on a sidewalk or in a public area","level":1},
+{"k":"feu","name":"un feu de circulation","street":1,"what":"a road traffic light","level":2},
+{"k":"passage-protege","name":"un panneau de passage piéton","street":1,"what":"a pedestrian crossing traffic sign","level":2},
+{"k":"borne","name":"une borne ou un potelet de trottoir","street":1,"what":"a clearly visible sidewalk bollard","level":1},
+{"k":"plaque","name":"une plaque de nom de rue","street":1,"what":"a visible street name sign attached to a building or pole","level":2},
+{"k":"parking","name":"un panneau de parking","street":1,"what":"a clearly visible parking sign","level":2},
+{"k":"poubelle","name":"une poubelle publique","street":1,"what":"a clearly visible public street litter bin","level":1},
+{"k":"passerelle","name":"un pont ou une passerelle","street":1,"what":"a bridge or pedestrian footbridge visible in the street scene","level":3},
+{"k":"horloge","name":"une horloge extérieure","street":1,"what":"a visible public clock mounted outdoors, not the target monument","level":3},
+{"k":"terrasse","name":"une terrasse de café","street":1,"what":"outdoor café or restaurant tables and chairs","level":2},
+{"k":"enseigne","name":"une enseigne commerciale perpendiculaire à la façade","street":1,"what":"a shop sign projecting perpendicular from its building facade","level":3},
+{"k":"boite","name":"une boîte aux lettres publique","street":1,"what":"a public postal collection box, not a private household mailbox","level":3},
+{"k":"arret","name":"un abribus","street":1,"what":"a recognisable public bus shelter","level":2},
+{"k":"escaliers","name":"un escalier extérieur public","street":1,"what":"a public outdoor staircase visible from the street, not the target monument","level":3}
 ];
 // Ordre des indices de la chasse : les textes d'abord, les aides précises (distance, boussole, zone) à la fin
 const HUNT_SEQ=[0,1,3,2,4,5];
@@ -1116,13 +1158,24 @@ function currentMission(){
  const c=huntMissions()[j];return c?{j,c,...MISSIONS[c.k]}:null;
 }
 function nextHuntIndex(){return huntMissions().findIndex((_,i)=>!missionsDone().includes(i));}
+// Les identifiants historiques restent stables pour les parties sauvegardées.
+const HUNT_REGIONAL={FR:['boulangerie','patisserie','boucherie','pharmacie'],IT:['pizzeria','gelateria','cafe'],ES:['tapas','boulangerie'],JP:['sushi','ramen','epicerie'],GB:['pub','fishchips'],IE:['pub','fishchips'],BR:['churrasco','cafe'],TR:['kebab','cafe'],DE:['kebab','boulangerie'],BE:['patisserie','cafe']};
+function huntMissionLevel(m){return m.level||({boulangerie:2,pharmacie:2,cafe:2,restaurant:2,banque:3,hotel:3,epicerie:2,bus:1,station:3,eglise:3,rouge:2,allemande:3,moto:1,utilitaire:1,taxi:2}[m.k]||2);}
+function huntMissionAllowed(m,cc){return !m.countries||m.countries.includes(cc);}
+function huntMissionRank(m,j,cc,used){
+ const level=j<2?1:j<4?2:3;
+ return -Math.abs(huntMissionLevel(m)-level)*4+(HUNT_REGIONAL[cc]||[]).includes(m.k)*3-(m.car?4:0)-(used.some(c=>MISSIONS[c.k]?.car)&&m.car?8:0);
+}
 async function nearbyHuntPlaces(origin){
  const a='(around:850,'+origin.lat.toFixed(5)+','+origin.lng.toFixed(5)+')';
- const q='[out:json][timeout:8];('+MISSIONS.filter(x=>x.osm).map(x=>'nwr'+a+'['+x.osm[0]+'~"^('+x.osm[1]+')$"];').join('')+');out center 80;';
+ const cc=String(S.m?.cc||'').toUpperCase();
+ const relevant=MISSIONS.filter(x=>x.osm&&huntMissionAllowed(x,cc));
+ const q='[out:json][timeout:8];('+relevant.map(x=>'nwr'+a+'["'+x.osm[0]+'"~"(^|;)('+x.osm[1]+')(;|$)"];').join('')+');out center 160;';
  const data=await fetch(OVERPASS[0],{method:'POST',body:new URLSearchParams({data:q}),signal:AbortSignal.timeout(11000)}).then(r=>{if(!r.ok)throw Error('OSM');return r.json();});
  return (data.elements||[]).map(e=>{
   const t=e.tags||{},lat=e.lat??e.center?.lat,lng=e.lon??e.center?.lon;
-  const k=MISSIONS.findIndex(x=>x.osm&&new RegExp('^('+x.osm[1]+')$').test(t[x.osm[0]]||''));
+  const matches=MISSIONS.map((x,k)=>({x,k})).filter(({x})=>x.osm&&huntMissionAllowed(x,cc)&&new RegExp('(^|;)('+x.osm[1]+')(;|$)').test(t[x.osm[0]]||''));
+  const k=(matches.find(({x})=>x.countries)||matches[0])?.k??-1;
   if(t.indoor==='yes'||t.level||t.room||t.airport||t.aeroway||t.access==='private'||t.access==='no'||t.location==='underground'||/airport|aéroport|aeroporto|terminal|shopping mall/i.test([t.name,t['addr:place'],t['addr:street']].join(' ')))return null;
   return {lat,lng,k};
  }).filter(p=>p&&Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&p.k>=0&&MON.distance(origin,p)<=850&&MON.distance(origin,p)>=25);
@@ -1148,10 +1201,11 @@ function ensureHuntMission(){
  const job={};S.huntSearch=job;renderMission();
  (async()=>{
   let next=null;
-  const used=slots.filter(Boolean),excluded=S.huntSkippedKinds?.get(j)||new Set();
+  const used=slots.filter(Boolean),excluded=S.huntSkippedKinds?.get(j)||new Set(),cc=String(S.m?.cc||'').toUpperCase();
+  const rank=k=>huntMissionRank(MISSIONS[k],j,cc,used);
   try{
    const places=await nearbyHuntPlaces(origin);
-   const candidates=places.filter(p=>!excluded.has(p.k)&&MON.distance(p,S.m)>=90&&!used.some(c=>c.z&&MON.distance(c,p)<70)).sort((a,b)=>MON.distance(origin,a)-MON.distance(origin,b));
+   const candidates=places.filter(p=>!excluded.has(p.k)&&MON.distance(p,S.m)>=90&&!used.some(c=>c.z&&MON.distance(c,p)<70)).sort((a,b)=>rank(b.k)-rank(a.k)||MON.distance(origin,a)-MON.distance(origin,b));
    const different=candidates.filter(p=>!used.some(c=>c.k===p.k));
    for(const p of [...different,...candidates.filter(p=>!different.includes(p))].slice(0,3)){
     if(!active())return;
@@ -1160,13 +1214,14 @@ function ensureHuntMission(){
   }catch(e){console.warn('Recherche de mission locale',e);}
   if(!active())return;
   if(!next){
-   const street=MISSIONS.map((m,k)=>({m,k})).filter(x=>x.m.car&&!used.some(c=>c.k===x.k));
-   const allStreet=MISSIONS.map((m,k)=>({m,k})).filter(x=>x.m.car);
+   const allStreet=MISSIONS.map((m,k)=>({m,k})).filter(x=>(x.m.street||x.m.car)&&huntMissionAllowed(x.m,cc));
+   const street=allStreet.filter(x=>!used.some(c=>c.k===x.k));
    let choices=street.filter(x=>!excluded.has(x.k));
    if(!choices.length)choices=allStreet.filter(x=>!excluded.has(x.k));
    if(!choices.length){const last=S.huntLastSkippedKind;excluded.clear();if(last!=null)excluded.add(last);choices=allStreet.filter(x=>!excluded.has(x.k));}
    if(!choices.length)choices=allStreet;
-   const k=choices[Math.floor(Math.random()*choices.length)].k;
+   const ranked=choices.map(x=>({...x,rank:rank(x.k)+Math.random()*3})).sort((a,b)=>b.rank-a.rank);
+   const k=ranked[0].k;
    next={lat:origin.lat,lng:origin.lng,k,z:0,pano:'',verified:false};
   }
   slots[j]=next;S.huntSearch=null;renderMission();updateHuntMap();saveAll();
@@ -1183,7 +1238,7 @@ function renderMission(){
  $('#hunt-mission-list').innerHTML=huntMissions().map((c,j)=>`<li class="${missionsDone().includes(j)?'done':m?.j===j?'active':''}">${missionsDone().includes(j)?'✓':m?.j===j?'●':'○'} ${esc(c?MISSIONS[c.k].name:'Mission à découvrir')}</li>`).join('');
  const missionKey=m?m.j+':'+m.c.k+':'+m.c.lat+':'+m.c.lng:'';
  if(S.huntPopupKey!==missionKey){S.huntPopupKey=missionKey;if(m){const pop=$('#hunt-active-popup');$('#hunt-popup-step').textContent='Mission '+(done+1)+'/'+total;$('#hunt-popup-object').textContent='Photographie '+m.name;$('#hunt-popup-guide').textContent=m.c.z?'Explore le cercle jaune sur ta carte.':'Observe les rues autour de toi.';pop.hidden=false;pop.classList.remove('mission-enter');void pop.offsetWidth;pop.classList.add('mission-enter');clearTimeout(S.huntActiveT);const showUntil=()=>{if(!$('#hunt-pop').hidden){S.huntActiveT=setTimeout(showUntil,500);return;}S.huntActiveT=setTimeout(()=>pop.hidden=true,7000);};showUntil();}}
- $('#hunt-mission-text').innerHTML=m?`📸 <b>Mission ${done+1}/${total}</b> : photographie <b>${esc(m.name)}</b>.`+(m.car?' Ouvre l’œil dans les rues, il y en a forcément.':m.c.z?' Il y en a dans le <b>grand cercle doré</b> de ta carte.':' Cherche dans les rues autour de toi.')+(done+(S.asked||0)?'':' Réussis-la pour gagner la photo du monument.'):(done<total?'Recherche d’une mission accessible autour de toi…':`📸 Missions réussies : ${done}/${total}`);
+ $('#hunt-mission-text').innerHTML=m?`📸 <b>Mission ${done+1}/${total}</b> : photographie <b>${esc(m.name)}</b>.`+((m.car||m.street)?' Observe les rues autour de toi. Si cet objectif est introuvable, change de mission.':m.c.z?' Il y en a dans le <b>grand cercle doré</b> de ta carte.':' Cherche dans les rues autour de toi.')+(done+(S.asked||0)?'':' Réussis-la pour gagner la photo du monument.'):(done<total?'Recherche d’une mission accessible autour de toi…':`📸 Missions réussies : ${done}/${total}`);
  $('#hunt-mission-skip').hidden=!m||!!S.missionBusy||!!S.huntSearch;
 }
 function skipMission(){const m=currentMission();if(!m||S.missionBusy||S.huntSearch)return;S.huntSkippedKinds ||= new Map();if(!S.huntSkippedKinds.has(m.j))S.huntSkippedKinds.set(m.j,new Set());S.huntSkippedKinds.get(m.j).add(m.c.k);S.huntLastSkippedKind=m.c.k;S.localHuntClues[m.j]=null;S.huntPopupKey='';renderMission();updateHuntMap();saveAll();ensureHuntMission();sfx('page');}
