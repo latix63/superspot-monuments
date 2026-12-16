@@ -408,10 +408,77 @@ async function startLot(checkAll=false) {
   }catch(e){if($('#lot-dialog').open)$('#lot-status').textContent=e.message||String(e);else homeError(e.message||String(e));}
   finally{buttons.forEach(b=>b.disabled=false);}
 }
+// Dossier pilote : les documents sont des reconstitutions ludiques, pas des archives originales.
+const CASE_ID='flatiron';
+const CASE_CLUES=[
+ {title:'01 · Archives',type:'Extrait reconstitué',text:'1902. Un nouvel immeuble de bureaux s’élève sur une parcelle triangulaire. Son surnom vient d’un objet domestique.'},
+ {title:'02 · Télégramme',type:'Message chiffré',text:'Chaque lettre a été décalée de trois rangs. Déchiffre : QHZ BRUN.',decode:'NEW YORK'},
+ {title:'03 · Témoignage',type:'Témoin fictif',text:'Le témoin attend près de Madison Square. Demande-lui quel détail de la rue lui a permis de reconnaître le bâtiment.',decode:'La Cinquième Avenue croise Broadway près de la 23e Rue.'},
+ {title:'04 · Fiche d’architecte',type:'Document reconstitué',text:'Daniel Burnham. Structure en acier, façade de pierre, silhouette en forme de fer à repasser.'}
+];
+const caseActive=()=>S.mode==='solo'?!!S.solo?.investigation:S.mode==='duel'&&!!S.duel?.cfg.investigation;
+const normalizeCase=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+const caseAnswers=[['etatsunis','usa','us','unitedstates','unitedstatesofamerica','amerique','etatsunisdamerique'],['newyork','newyorkcity','nyc','manhattan'],['flatiron','flatironbuilding','immeubleflatiron','fullerbuilding']];
+function newCase(){return {seen:[],decoded:[],stage:0,wrong:0,lockedUntil:0,notes:''};}
+function caseState(){if(!S.caseData)S.caseData=newCase();return S.caseData;}
+function caseProgress(){return caseActive()?{stage:caseState().stage,proofs:caseState().seen.length}:null;}
+function caseChanged(){renderCase();saveAll();if(S.duel)sendState(true);}
+function renderCase(){
+ const p=caseState(), root=$('#case-board');
+ $('#case-progress').textContent=p.stage+'/3 déductions · '+p.seen.length+'/4 preuves';
+ $('#case-penalty').textContent=p.wrong+' erreur(s) · '+(p.wrong*10)+' s de blocage cumulées';
+ $('#case-files').querySelectorAll('[data-proof]').forEach((b,i)=>{b.setAttribute('aria-pressed',String(p.seen.includes(i)));b.textContent=CASE_CLUES[i].title+(p.seen.includes(i)?' ✓':'');});
+ const step=['Pays recherché','Ville recherchée','Nom du monument'][p.stage];
+ $('#case-answer-label').textContent=step||'Identité confirmée';
+ $('#case-form').hidden=p.stage>=3;
+ $('#case-done').hidden=p.stage<3;
+ $('#case-answer').disabled=p.stage>=3||Date.now()<p.lockedUntil;
+ $('#case-submit').disabled=$('#case-answer').disabled;
+ $('#case-notes').value=p.notes;
+ root.hidden=!caseActive();
+}
+function selectCaseProof(i){
+ const p=caseState(),clue=CASE_CLUES[i];if(!clue)return;
+ if(!p.seen.includes(i))p.seen.push(i);
+ $('#case-proof-title').textContent=clue.type;
+ $('#case-proof-text').textContent=clue.text;
+ $('#case-decode').hidden=!clue.decode||p.decoded.includes(i);
+ $('#case-decode').dataset.proof=String(i);
+ $('#case-decoded').textContent=p.decoded.includes(i)?clue.decode||'':'';
+ $('#case-decode').textContent=i===2?'Interroger le témoin':'Déchiffrer le message';
+ caseChanged();
+}
+function submitCase(e){
+ e.preventDefault();if(!caseActive()||!S.startAt||S.over)return;
+ const p=caseState();if(p.stage>=3||Date.now()<p.lockedUntil)return;
+ const input=$('#case-answer'),answer=normalizeCase(input.value);
+ if(!answer)return;
+ if(caseAnswers[p.stage].includes(answer)){
+  p.stage++;input.value='';$('#case-message').textContent=p.stage===3?'Identité confirmée. Quitte le dossier et rapporte la preuve photographique !':'Bonne déduction. Passe à la suivante.';
+  if(p.stage===3){$('#hud-name').textContent=mText(S.m,'name');$('#hud-city').textContent=mText(S.m,'city');$('#hud-flag').hidden=false;$('#hints').hidden=false;renderHints();}
+ }else{p.wrong++;p.lockedUntil=Date.now()+10000;$('#case-message').textContent='Hypothèse incorrecte : prochaine tentative dans 10 secondes.';}
+ caseChanged();
+}
+function openCaseBoard(){
+ if(!caseActive()||!S.startAt||S.over)return;
+ renderCase();
+ if(!$('#case-dialog').open)$('#case-dialog').showModal();
+}
+function initCase(){
+ $('#btn-case-solo').onclick=()=>{if(checkIdentity())startSolo($('#solo-diff').value,true);};
+ $('#btn-case-duel').onclick=()=>{if(checkIdentity())createRoom(true);};
+ $('#case-files').onclick=e=>{const b=e.target.closest('[data-proof]');if(b)selectCaseProof(+b.dataset.proof);};
+ $('#case-decode').onclick=()=>{const i=+$('#case-decode').dataset.proof,p=caseState();if(CASE_CLUES[i]?.decode&&!p.decoded.includes(i))p.decoded.push(i);selectCaseProof(i);};
+ $('#case-form').onsubmit=submitCase;
+ $('#case-notes').oninput=e=>{caseState().notes=e.target.value.slice(0,2000);saveAll();};
+ $('#case-close').onclick=()=>$('#case-dialog').close();
+ $('#case-done').onclick=()=>$('#case-dialog').close();
+}
 function initHome() {
   $('#m-name').value = localStorage.getItem(NAME_STORAGE) || '';
   readIdentity();
   initCollection();
+  initCase();
   $('#btn-lot-test').onclick = openLot;
   $('#lot-close').onclick = () => $('#lot-dialog').close();
   $('#lot-select').onchange = renderLot;
@@ -676,7 +743,8 @@ async function findMonumentView(m) {
 // ---------------------------------------------------------------------
 //  Manche (commune au solo et au duel)
 // ---------------------------------------------------------------------
-async function openRound({ m, spawn, pic = null, path = null, startAt, asked = 0, req = 0, found = null, view = null, tag = '' }) {
+async function openRound({ m, spawn, pic = null, path = null, startAt, asked = 0, req = 0, found = null, view = null, tag = '', caseData=null }) {
+  S.caseData=caseData||newCase(); $('#case-message').textContent=''; $('#case-answer').value=''; $('#case-proof-title').textContent='Sélectionne une preuve'; $('#case-proof-text').textContent=''; $('#case-decoded').textContent=''; $('#case-decode').hidden=true;
   $('#lot-feedback').hidden = true;
   S.m = m; S.spawn = spawn; S.pic = pic; S.path = path || [[spawn.lat, spawn.lng]]; S.startAt = startAt; S.asked = asked; S.req = req; S.found = found; S.over = false;
   show('scr-game');
@@ -694,9 +762,12 @@ async function openRound({ m, spawn, pic = null, path = null, startAt, asked = 0
   if (S.resetMinimap) S.resetMinimap();
   $('#hud-round').textContent = '';
   $('#hud-opp').hidden = !S.duel;
-  $('#hud-name').textContent = mText(m, 'name');
-  $('#hud-city').textContent = mText(m, 'city');
-  $('#hud-flag').src = flagUrl(m.cc);
+  const secret=caseActive()&&caseState().stage<3;
+  $('#hud-name').textContent = secret?'Dossier 001':mText(m,'name');
+  $('#hud-city').textContent = secret?'Identité inconnue':mText(m,'city');
+  $('#hud-flag').src = flagUrl(m.cc); $('#hud-flag').hidden=secret;
+  $('#hints').hidden=secret;
+  $('#btn-story').textContent=caseActive()?'Dossier':'Histoire';
   $('#intro-tag').textContent = tag;
   loading(false);
   if (!startAt) showIntro(true); // le chrono ne part qu'à la fermeture de l'intro
@@ -707,6 +778,16 @@ async function openRound({ m, spawn, pic = null, path = null, startAt, asked = 0
   updateCompass();
 }
 function showIntro(first) {
+  if(caseActive()){
+    if(S.startAt){openCaseBoard();return;}
+    $('#intro-name').textContent='Dossier 001';
+    $('#intro-city').textContent='Bureau des enquêtes';
+    $('#intro-story').textContent='Un lieu mystérieux a été signalé. Examine les preuves, identifie le pays, la ville et le monument, puis rapporte une photographie.';
+    $('#intro-hint').textContent='Les dossiers sont identiques en duel ; tes hypothèses restent privées.';
+    $('#intro-photo').hidden=true;$('#intro-credit').hidden=true;
+    $('#intro-tag').textContent='ENQUÊTE · PILOTE';
+    $('#intro').hidden=false;renderIntroWait();return;
+  }
   const m = S.m;
   $('#intro-name').textContent = mText(m, 'name');
   $('#intro-city').textContent = mText(m, 'city');
@@ -718,7 +799,7 @@ function showIntro(first) {
   img.alt = mText(m, 'name');
   const shownFor = m.id;
   wikiPhoto(m).then((src) => {
-    if (!S.m || S.m.id !== shownFor) return;
+    if (!S.m || S.m.id !== shownFor || caseActive()) return;
     if (src) { img.src = src; img.hidden = false; credit.hidden = false; }
     else if (S.pic) { img.src = staticUrl(S.pic); img.hidden = false; }
   });
@@ -743,7 +824,7 @@ function renderIntroWait() {
 }
 function onIntroClose() {
   if (S.startAt) { $('#intro').hidden = true; return; }
-  if (!S.duel) { S.startAt = Date.now(); $('#intro').hidden = true; tickRound(); renderHints(); saveAll(); return; }
+  if (!S.duel) { S.startAt = Date.now(); $('#intro').hidden = true; tickRound(); renderHints(); saveAll(); if(caseActive())openCaseBoard(); return; }
   const d = S.duel, r = d.round;
   d.ready[r] = 1;
   sendState(true);
@@ -755,10 +836,12 @@ const elapsed = () => (S.startAt ? Math.max(0, Date.now() - S.startAt) : 0);
 function tickRound() {
   if (document.body.dataset.screen !== 'scr-game' || S.over) return;
   if (S.duel) renderOpp();
+  if(caseActive()&&$('#case-dialog').open){const p=caseState();const locked=Date.now()<p.lockedUntil;$('#case-answer').disabled=locked||p.stage>=3;$('#case-submit').disabled=locked||p.stage>=3;}
   const el = elapsed();
   $('#hud-clock').textContent = MON.fmtClock(el);
   $('#clock-arc').setAttribute('stroke-dashoffset', Math.min(100, 100 * el / MON.ROUND_MS));
   if (!S.startAt) { $('#btn-hint').hidden = true; $('#hint-next').textContent = ''; return; }
+  if(caseActive()&&caseState().stage<3){if(el>=MON.ROUND_MS)roundTimeout();return;}
   const n = MON.hintsUnlocked(el, S.asked);
   if (n !== S.shownHints) { if (S.shownHints && n > S.shownHints) toast('Nouvel indice !'); renderHints(); }
   const next = MON.nextHintIn(el, S.asked);
@@ -768,6 +851,7 @@ function tickRound() {
 }
 function renderHints() {
   if (!S.m) return;
+  if(caseActive()&&caseState().stage<3){$('#hint-list').replaceChildren();$('#compass-target').hidden=true;return;}
   const n = MON.hintsUnlocked(elapsed(), S.asked);
   S.shownHints = n;
   const pos = panoPos();
@@ -845,6 +929,7 @@ function staticUrl(shot) {
   return `https://maps.googleapis.com/maps/api/streetview?${p}`;
 }
 function shoot() {
+  if(caseActive()&&caseState().stage<3){toast('Identifie d’abord le monument dans ton dossier.');return;}
   if (!S.pano || S.over || !S.startAt || document.body.dataset.screen !== 'scr-game') return;
   if (Date.now() - S.lastShot < 1500) return;
   S.lastShot = Date.now();
@@ -867,7 +952,7 @@ function roundTimeout() {
   if (S.over) return;
   if (S.duel) { S.duel.timeout[S.duel.round] = true; endDuelRound(); } else soloEnd(null);
 }
-function stopRound() { S.over = true; clearInterval(S.tick); $('#intro').hidden = true; }
+function stopRound() { if($('#case-dialog').open)$('#case-dialog').close(); S.over = true; clearInterval(S.tick); $('#intro').hidden = true; }
 function quitGame() {
   if (S.duel) {
     // Adversaire parti ou injoignable : on sort tout de suite, sans question.
@@ -935,15 +1020,15 @@ function saveBest(m, ms, shot) {
 // ---------------------------------------------------------------------
 //  Solo
 // ---------------------------------------------------------------------
-async function startSolo(diff) {
+async function startSolo(diff, investigation=false) {
   store.del(DUEL_KEY);
-  S.duel = null; S.mode = 'solo'; S.solo = { diff };
+  S.duel = null; S.mode = 'solo'; S.solo = { diff, investigation }; S.caseData=newCase();
   try {
     loading(true, tr('Tirage du monument…'));
     await loadMaps(S.key);
     initPano();
     const recent = store.get(RECENT_KEY) || [];
-    const id = MON.drawMonuments(officialPool(), 1, recent)[0];
+    const id = investigation ? CASE_ID : MON.drawMonuments(officialPool(), 1, recent)[0];
     store.set(RECENT_KEY, [id, ...recent].slice(0, Math.floor(officialPool().length / 2)));
     const m = byId(id);
     const [spawn, pic] = await Promise.all([findSpawn(m, diff), findMonumentView(m)]);
@@ -960,7 +1045,7 @@ function soloEnd(found) {
   stopRound();
   store.del(SOLO_KEY);
   const m = S.m;
-  $('#res-tag').textContent = S.solo?.testId ? 'TEST LOT 01' : tr('Solo');
+  $('#res-tag').textContent = S.solo?.investigation?'ENQUÊTE · SOLO':S.solo?.testId ? 'TEST LOT 01' : tr('Solo');
   $('#lot-feedback').hidden = !S.solo?.testId;
   $('#res-photos').innerHTML = found ? photoHtml(found, S.name) : '';
   if (found) {
@@ -977,13 +1062,14 @@ function soloEnd(found) {
   $('#res-story').textContent = mText(m, 'story');
   renderWhere(m);
   renderResultMap(m, S.spawn, [{ path: S.path, color: '#e10600', name: S.name }]);
-  $('#btn-next').textContent = S.solo?.testId ? 'Retour aux 50 tests' : tr('Monument suivant');
+  $('#btn-next').textContent = S.solo?.investigation?'Retour à l’accueil':S.solo?.testId ? 'Retour aux 50 tests' : tr('Monument suivant');
   $('#btn-next').hidden = false;
   $('#btn-next').disabled = false;
   $('#res-status').textContent = '';
   show('scr-result');
 }
 function onNext() {
+  if (!S.duel && S.solo?.investigation) { goHome(); return; }
   if (!S.duel && S.solo?.testId) { goHome(); openLot(); return; }
   if (S.duel) { hostNextRound(); return; }
   startSolo(S.solo ? S.solo.diff : 'normal');
@@ -994,9 +1080,9 @@ function loadSolo() {
 }
 async function resumeSolo(s) {
   if (!checkIdentity()) return;
-  S.duel = null; S.mode = 'solo'; S.solo = { diff: s.diff };
+  S.duel = null; S.mode = 'solo'; S.solo = { diff: s.diff, investigation:!!s.investigation };
   try {
-    await openRound({ m: byId(s.m), spawn: s.spawn, pic: s.pic || null, path: s.path || null, startAt: s.startAt || 0, asked: s.asked, req: s.req, view: s.view, tag: tr('Solo') });
+    await openRound({ m: byId(s.m), spawn: s.spawn, pic: s.pic || null, path: s.path || null, startAt: s.startAt || 0, asked: s.asked, req: s.req, view: s.view, tag: tr('Solo'), caseData:s.caseData });
     toast('Partie reprise là où tu l\'avais laissée.');
   } catch (e) { homeError(e.message || String(e)); }
 }
@@ -1007,7 +1093,7 @@ function viewNow() {
 }
 function saveAll() {
   if (S.mode === 'solo' && !S.solo?.testId && !S.over && S.m && document.body.dataset.screen === 'scr-game') {
-    store.set(SOLO_KEY, { m: S.m.id, diff: S.solo.diff, spawn: S.spawn, pic: S.pic, path: MON.simplifyPath(S.path, 1500), startAt: S.startAt || 0, asked: S.asked, req: S.req, view: S.startAt ? viewNow() : null, t: Date.now() });
+    store.set(SOLO_KEY, { m: S.m.id, diff: S.solo.diff, investigation:!!S.solo.investigation, caseData:caseActive()?S.caseData:null, spawn: S.spawn, pic: S.pic, path: MON.simplifyPath(S.path, 1500), startAt: S.startAt || 0, asked: S.asked, req: S.req, view: S.startAt ? viewNow() : null, t: Date.now() });
   } else if (S.duel) saveDuel();
 }
 
@@ -1040,11 +1126,12 @@ function connectDuel(d) {
   d.hb = setInterval(() => sendState(), 3000);
   sendState(true);
 }
-function createRoom() {
+function createRoom(investigation=false) {
   leaveDuel(false);
   S.duel = newDuel('host', randomCode());
   S.mode = 'duel';
-  $('#duel-rounds').value = '3';
+  S.duel.cfg.investigation=investigation; S.duel.cfg.rounds=investigation?1:3;
+  $('#duel-rounds').value = investigation?'1':'3'; $('#duel-rounds').disabled=investigation;
   $('#duel-diff').value = 'normal';
   connectDuel(S.duel);
   showLobby();
@@ -1085,6 +1172,7 @@ function renderLobby() {
   $('#lobby-players').innerHTML = host ? meRow + oppRow : oppRow + meRow;
   $('#lobby-host').hidden = !host;
   $('#btn-go').disabled = !d.opp.name || d.launching;
+  $('#case-lobby-label').hidden=!d.cfg.investigation;
   $('#lobby-status').textContent = host
     ? tr(d.opp.name ? 'Tout le monde est là : lance la partie !' : 'Envoie le lien (ou le code) à ton adversaire et garde cette page ouverte.')
     : `${tr('En attente que l\'hôte lance la partie…')} (${tr('manches')} : ${d.cfg.rounds})`;
@@ -1092,7 +1180,7 @@ function renderLobby() {
 
 function packState() {
   const d = S.duel, r = d.round;
-  const o = { t: 'st', name: S.name, r, found: d.found, asked: d.asked, ready: d.ready };
+  const o = { t: 'st', name: S.name, r, found: d.found, asked: d.asked, ready: d.ready, investigationProgress:caseProgress() };
   if (d.role === 'host') {
     o.cfg = d.cfg;
     o.rounds = d.rounds.map((x) => ({ m: x.m, s: [x.spawn.pano, x.spawn.lat, x.spawn.lng, x.spawn.h], v: x.pic ? [x.pic.pano, x.pic.h, x.pic.p, x.pic.fov] : null }));
@@ -1124,6 +1212,7 @@ function onDuelMsg(m) {
     if (m.r === d.round && document.body.dataset.screen === 'scr-result') renderDuelResult();
   }
   if (m.t === 'st') {
+    if(m.investigationProgress&&m.r===d.round)d.opp.investigationProgress={stage:Math.max(0,Math.min(3,+m.investigationProgress.stage||0)),proofs:Math.max(0,Math.min(4,+m.investigationProgress.proofs||0))};
     for (const [r, f] of Object.entries(m.found || {})) mergeFound(+r, f);
     for (const [r, n] of Object.entries(m.asked || {})) mergeAsked(+r, n);
     for (const r of Object.keys(m.ready || {})) if (!d.opp.ready[r]) { d.opp.ready[r] = 1; if (+r === d.round) { renderIntroWait(); maybeStartDuel(); } }
@@ -1163,7 +1252,7 @@ function mergeAsked(r, n) {
 // Invité : l'hôte décide de la config, des manches et de l'horloge
 function guestSync(m) {
   const d = S.duel;
-  if (m.cfg) d.cfg = { rounds: [1, 3, 5].includes(+m.cfg.rounds) ? +m.cfg.rounds : 3, diff: m.cfg.diff in { easy: 1, normal: 1, hard: 1 } ? m.cfg.diff : 'normal' };
+  if (m.cfg) d.cfg = { investigation:!!m.cfg.investigation, rounds: [1, 3, 5].includes(+m.cfg.rounds) ? +m.cfg.rounds : 3, diff: m.cfg.diff in { easy: 1, normal: 1, hard: 1 } ? m.cfg.diff : 'normal' };
   if (Array.isArray(m.rounds)) {
     const rounds = m.rounds.map((x) => (x && byId(x.m) && Array.isArray(x.s) ? { m: x.m, spawn: { pano: String(x.s[0]), lat: +x.s[1], lng: +x.s[2], h: +x.s[3] || 0 }, pic: Array.isArray(x.v) ? { pano: String(x.v[0]), h: +x.v[1] || 0, p: +x.v[2] || 0, fov: +x.v[3] || 60 } : null } : null));
     if (rounds.every(Boolean) && rounds.length >= d.rounds.length) d.rounds = rounds;
@@ -1179,7 +1268,7 @@ function guestSync(m) {
 async function hostStart() {
   const d = S.duel;
   if (!d || d.role !== 'host' || d.launching) return;
-  d.cfg = { rounds: +$('#duel-rounds').value, diff: $('#duel-diff').value };
+  d.cfg = { investigation:!!d.cfg.investigation, rounds: d.cfg.investigation?1:+$('#duel-rounds').value, diff: $('#duel-diff').value };
   await hostPrepareRound(1);
 }
 async function hostPrepareRound(r) {
@@ -1193,7 +1282,7 @@ async function hostPrepareRound(r) {
     initPano();
     if (!d.rounds.length) {
       const recent = store.get(RECENT_KEY) || [];
-      d.order = MON.drawMonuments(officialPool(), d.cfg.rounds, recent);
+      d.order = d.cfg.investigation?[CASE_ID]:MON.drawMonuments(officialPool(), d.cfg.rounds, recent);
       store.set(RECENT_KEY, [...d.order, ...recent].slice(0, Math.floor(officialPool().length / 2)));
     }
     const m = byId(d.order[r - 1]);
@@ -1226,7 +1315,7 @@ async function playDuelRound(r) {
   const done = d.found[r] || d.opp.found[r] || d.timeout[r] || (d.startAt[r] && Date.now() - d.startAt[r] >= MON.ROUND_MS);
   const view = d.view && d.view.r === r ? d.view : null;
   try {
-    await openRound({ m: byId(x.m), spawn: x.spawn, pic: x.pic || null, path: d.path[r] || null, startAt: d.startAt[r] || 0, asked: Math.max(d.asked[r] || 0, d.opp.asked[r] || 0), found: d.found[r] || null, view, tag: `${tr('Duel')} · ${tr('manche')} ${r}/${d.cfg.rounds}` });
+    await openRound({ m: byId(x.m), spawn: x.spawn, pic: x.pic || null, path: d.path[r] || null, startAt: d.startAt[r] || 0, asked: Math.max(d.asked[r] || 0, d.opp.asked[r] || 0), found: d.found[r] || null, view, caseData:d.caseData||null, tag: `${tr('Duel')} · ${tr('manche')} ${r}/${d.cfg.rounds}` });
   } catch (e) { toast(e.message || String(e), 4000); }
   $('#hud-round').textContent = `${tr('Manche')} ${r}/${d.cfg.rounds}`;
   $('#hud-opp').hidden = false;
@@ -1252,6 +1341,7 @@ function applyStart(r) {
   tickRound();
   renderHints();
   saveDuel();
+  if(caseActive()&&caseState().stage<3)openCaseBoard();
 }
 function duelFound(found) {
   const d = S.duel, r = d.round;
@@ -1290,7 +1380,7 @@ function renderDuelResult() {
   const w = MON.roundWinner(host, guest);
   const iWon = w && w === d.role;
   const oppName = d.opp.name || tr('Ton adversaire');
-  $('#res-tag').textContent = `${tr('Duel')} · ${tr('manche')} ${r}/${d.cfg.rounds}`;
+  $('#res-tag').textContent = d.cfg.investigation?'ENQUÊTE · DUEL':`${tr('Duel')} · ${tr('manche')} ${r}/${d.cfg.rounds}`;
   if (!w) {
     $('#res-title').textContent = tr('Personne ne l\'a trouvé !');
     $('#res-sub').innerHTML = `${esc(tr('Le monument était ici :'))} <a href="${mapsLink(m)}" target="_blank" rel="noopener">${esc(mText(m, 'name'))}</a>`;
@@ -1326,7 +1416,7 @@ function renderOpp() {
   if (!d || !d.round) return;
   const r = d.round;
   const away = d.opp.left || Date.now() - d.opp.seen > 20000;
-  const st = d.opp.found[r] ? tr('a trouvé !') : away ? tr('déconnecté…') : tr('cherche…');
+  const st = d.opp.found[r] ? tr('a trouvé !') : away ? tr('déconnecté…') : d.cfg.investigation ? ((d.opp.investigationProgress?.stage||0)+'/3 déductions · '+(d.opp.investigationProgress?.proofs||0)+'/4 preuves') : tr('cherche…');
   const sc = duelScores();
   $('#hud-opp').innerHTML = `<i class="dot${away ? ' off' : ''}"></i>${esc(d.opp.name || tr('Adversaire'))} <small>${esc(st)}</small> <b>${sc.my}–${sc.opp}</b>`;
 }
@@ -1340,7 +1430,7 @@ function saveDuel() {
   store.set(DUEL_KEY, {
     code: d.code, role: d.role, id: d.id, oppName: d.opp.name, cfg: d.cfg, rounds: d.rounds, order: d.order, round: d.round,
     startAt: d.startAt, synced: d.synced, found: d.found, asked: d.asked, timeout: d.timeout, ready: d.ready, path: Object.fromEntries(Object.entries(d.path).map(([k, v]) => [k, MON.simplifyPath(v, 800)])), oppPath: d.opp.path, oppFound: d.opp.found, oppAsked: d.opp.asked, oppReady: d.opp.ready,
-    view: d.view, t: Date.now(),
+    view: d.view, caseData:d.cfg.investigation?S.caseData:null, t: Date.now(),
   });
 }
 function loadDuel() {
@@ -1351,7 +1441,7 @@ async function rejoinDuel(s) {
   if (!checkIdentity()) return;
   leaveDuel(false);
   const d = newDuel(s.role, s.code, s.id);
-  Object.assign(d, { cfg: s.cfg, rounds: s.rounds || [], order: s.order, startAt: s.startAt || {}, synced: s.synced || {}, found: s.found || {}, asked: s.asked || {}, timeout: s.timeout || {}, ready: s.ready || {}, path: s.path || {}, view: s.view });
+  Object.assign(d, { caseData:s.caseData, cfg: s.cfg, rounds: s.rounds || [], order: s.order, startAt: s.startAt || {}, synced: s.synced || {}, found: s.found || {}, asked: s.asked || {}, timeout: s.timeout || {}, ready: s.ready || {}, path: s.path || {}, view: s.view });
   Object.assign(d.opp, { name: s.oppName || '', found: s.oppFound || {}, asked: s.oppAsked || {}, ready: s.oppReady || {}, path: s.oppPath || {}, seen: Date.now() });
   S.duel = d;
   S.mode = 'duel';
