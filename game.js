@@ -1148,10 +1148,10 @@ function ensureHuntMission(){
  const job={};S.huntSearch=job;renderMission();
  (async()=>{
   let next=null;
-  const used=slots.filter(Boolean);
+  const used=slots.filter(Boolean),excluded=S.huntSkippedKinds?.get(j)||new Set();
   try{
    const places=await nearbyHuntPlaces(origin);
-   const candidates=places.filter(p=>MON.distance(p,S.m)>=90&&!used.some(c=>c.z&&MON.distance(c,p)<70)).sort((a,b)=>MON.distance(origin,a)-MON.distance(origin,b));
+   const candidates=places.filter(p=>!excluded.has(p.k)&&MON.distance(p,S.m)>=90&&!used.some(c=>c.z&&MON.distance(c,p)<70)).sort((a,b)=>MON.distance(origin,a)-MON.distance(origin,b));
    const different=candidates.filter(p=>!used.some(c=>c.k===p.k));
    for(const p of [...different,...candidates.filter(p=>!different.includes(p))].slice(0,3)){
     if(!active())return;
@@ -1161,7 +1161,11 @@ function ensureHuntMission(){
   if(!active())return;
   if(!next){
    const street=MISSIONS.map((m,k)=>({m,k})).filter(x=>x.m.car&&!used.some(c=>c.k===x.k));
-   const choices=street.length?street:MISSIONS.map((m,k)=>({m,k})).filter(x=>x.m.car);
+   const allStreet=MISSIONS.map((m,k)=>({m,k})).filter(x=>x.m.car);
+   let choices=street.filter(x=>!excluded.has(x.k));
+   if(!choices.length)choices=allStreet.filter(x=>!excluded.has(x.k));
+   if(!choices.length){const last=S.huntLastSkippedKind;excluded.clear();if(last!=null)excluded.add(last);choices=allStreet.filter(x=>!excluded.has(x.k));}
+   if(!choices.length)choices=allStreet;
    const k=choices[Math.floor(Math.random()*choices.length)].k;
    next={lat:origin.lat,lng:origin.lng,k,z:0,pano:'',verified:false};
   }
@@ -1172,7 +1176,7 @@ function geminiKey(){return localStorage.getItem('superspot.geminiKey')||S.key;}
 function renderMission(){
  const el=$('#hunt-mission');if(!el)return;
  const m=currentMission(),on=huntActive()&&!!S.startAt&&!S.over;
- el.hidden=!on;if(!on)return;
+ el.hidden=!on;if(!on){$('#hunt-mission-skip').hidden=true;return;}
  const done=missionsDone().length,total=huntMissions().length;
  $('#hunt-panel-count').textContent=done+'/'+total;
  el.classList.toggle('busy',!!S.missionBusy);
@@ -1182,7 +1186,7 @@ function renderMission(){
  $('#hunt-mission-text').innerHTML=m?`📸 <b>Mission ${done+1}/${total}</b> : photographie <b>${esc(m.name)}</b>.`+(m.car?' Ouvre l’œil dans les rues, il y en a forcément.':m.c.z?' Il y en a dans le <b>grand cercle doré</b> de ta carte.':' Cherche dans les rues autour de toi.')+(done+(S.asked||0)?'':' Réussis-la pour gagner la photo du monument.'):(done<total?'Recherche d’une mission accessible autour de toi…':`📸 Missions réussies : ${done}/${total}`);
  $('#hunt-mission-skip').hidden=!m||!!S.missionBusy||!!S.huntSearch;
 }
-function skipMission(){const m=currentMission();if(!m||S.missionBusy||S.huntSearch)return;S.localHuntClues[m.j]=null;S.huntPopupKey='';renderMission();updateHuntMap();saveAll();ensureHuntMission();sfx('page');}
+function skipMission(){const m=currentMission();if(!m||S.missionBusy||S.huntSearch)return;S.huntSkippedKinds ||= new Map();if(!S.huntSkippedKinds.has(m.j))S.huntSkippedKinds.set(m.j,new Set());S.huntSkippedKinds.get(m.j).add(m.c.k);S.huntLastSkippedKind=m.c.k;S.localHuntClues[m.j]=null;S.huntPopupKey='';renderMission();updateHuntMap();saveAll();ensureHuntMission();sfx('page');}
 function updateHunt(){ensureHuntMission();updateHuntMap();}
 // Un seul grand cercle : celui de la mission en cours, décalé pour ne pas donner l'adresse exacte
 function updateHuntMap(){
@@ -1605,7 +1609,7 @@ async function findMonumentView(m) {
 // ---------------------------------------------------------------------
 async function openRound({ m, spawn, pic = null, path = null, startAt, asked = 0, req = 0, found = null, view = null, tag = '', caseData=null, huntFound=null, huntLastHint=0, localHuntClues=null }) {
   S.huntLastHint=Number.isFinite(huntLastHint)?huntLastHint:0; S.huntPopupKey=''; $('#hunt-mission').classList.remove('expanded');$('#hunt-panel-toggle').setAttribute('aria-expanded','false'); $('#hunt-active-popup').hidden=true; clearTimeout(S.huntActiveT);
-  S.huntFound=Array.isArray(huntFound)?huntFound.filter(i=>Number.isInteger(i)&&i>=100&&i<200):[]; S.huntRoundToken={};S.huntSearch=null;S.missionBusy=false;S.localHuntClues=newHuntSlots(localHuntClues,spawn.clues); if(S.huntCircle){S.huntCircle.setMap(null);S.huntCircle=null;} S.huntCircleKey='';
+  S.huntFound=Array.isArray(huntFound)?huntFound.filter(i=>Number.isInteger(i)&&i>=100&&i<200):[]; S.huntRoundToken={};S.huntSkippedKinds=new Map();S.huntLastSkippedKind=null;S.huntSearch=null;S.missionBusy=false;S.localHuntClues=newHuntSlots(localHuntClues,spawn.clues); if(S.huntCircle){S.huntCircle.setMap(null);S.huntCircle=null;} S.huntCircleKey='';
   S.caseData=Object.assign(newCase(),caseData||{}); $('#case-photo').removeAttribute('src'); delete $('#case-photo').dataset.case; $('#case-message').textContent=''; $('#case-choices').dataset.key='';$('#case-stamp').className='case-stamp'; $('#case-proof-title').textContent='Sélectionne une preuve'; $('#case-proof-text').textContent=''; $('#case-decoded').textContent=''; $('#case-decode').hidden=true;
   $('#lot-feedback').hidden = true;
   $('#hint-photo-wrap').hidden=true; const previewImage=$('#hint-photo'); previewImage.onload=null; previewImage.onerror=null; previewImage.removeAttribute('src'); S.targetPreview={monument:m};
