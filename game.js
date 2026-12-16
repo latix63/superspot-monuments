@@ -750,7 +750,7 @@ function caseReport(found){
 }
 function renderCaseHome(){
  const all=caseSolved(),n=CASES.list.filter(c=>all[c.id]).length;
- $('#btn-case-solo').textContent='⌕ Enquête solo · '+n+'/'+CASES.list.length+' dossiers';
+ $('#case-solo-caption').textContent='Enquête solo · '+n+'/'+CASES.list.length+' dossiers';
 }
 // ---------- Carnet illustré : une mise en scène par pièce, et une loupe à promener ----------
 const wikiThumbs=new Map();

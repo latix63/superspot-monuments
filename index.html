@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="style.css?v=46">
+  <link rel="stylesheet" href="style.css?v=47">
 </head>
 <body data-screen="scr-home">
 
@@ -40,29 +40,29 @@
       <button class="m-btn ghost" id="btn-resume-drop" type="button">Abandonner</button>
     </div>
 
-    <div class="m-cards">
-      <section class="m-card">
+    <div class="m-cards mode-layout">
+      <section class="m-card mode-solo">
         <h2><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="14" r="8"/><path d="M10 2h4m-2 0v3m6 3 2-2m-8 8 3-4"/></svg>Solo</h2>
         <p>Un monument, un chrono. Plus tu es rapide, plus tu marques de points.</p>
-        <label class="m-field"><span>Difficulté</span>
+        <div class="mode-config"><label class="m-field"><span>Difficulté</span>
           <select id="solo-diff">
             <option value="easy">Facile (départ proche)</option>
             <option value="normal" selected>Normal</option>
             <option value="hard">Difficile (départ éloigné)</option>
           </select>
         </label>
-        <label class="m-field"><span>Temps</span><select id="solo-time"><option value="timed">Chronométré</option><option value="unlimited">Illimité</option></select></label><button class="m-btn primary big" id="btn-solo" type="button">Jouer en solo</button><button class="m-btn big" id="btn-lot-test" type="button">Tester les 50 nouveaux lieux</button><button class="m-btn big hunt-entry" id="btn-hunt-solo" type="button">🔎 Chasse aux indices</button><button class="m-btn big case-entry" id="btn-case-solo" type="button">⌕ Enquête solo · Pilote</button>
+        <label class="m-field"><span>Temps</span><select id="solo-time"><option value="timed">Chronométré</option><option value="unlimited">Illimité</option></select></label></div><button class="m-btn primary big mode-main" id="btn-solo" type="button"><span>Jouer en solo</span><svg class="mode-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg></button><div class="mode-alternatives"><button class="m-btn big hunt-entry mode-tile" id="btn-hunt-solo" type="button"><svg class="mode-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5M8 10h4"/></svg><span>Chasse aux indices</span></button><button class="m-btn big case-entry mode-tile" id="btn-case-solo" type="button"><svg class="mode-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5C8 2 4 3 3 4v15c3-1 6-1 9 2 3-3 6-3 9-2V4c-3-1-6-2-9 1zm0 0v16M6 8h3m6 0h3"/></svg><span id="case-solo-caption">Enquête solo · Pilote</span></button></div><button class="m-btn mode-test" id="btn-lot-test" type="button"><svg class="mode-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6m-5 0v7L4 19a1 1 0 0 0 1 2h14a1 1 0 0 0 1-2l-6-9V3M7 16h10"/></svg><span>Tester les 50 nouveaux lieux</span></button>
       </section>
 
-      <section class="m-card">
+      <section class="m-card mode-duel">
         <h2><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 3 4 1 11 11-3 3L4 7zM14 19l5-5m-2 3 4 4M14 8l4-4 3-1-1 4-4 4M9 15l-3 3m-1-4 5 5m-3-2-4 4"/></svg>Duel en direct</h2>
         <p>Même monument, même point de départ : le premier qui le photographie gagne la manche. Les indices arrivent chez vous deux en même temps.</p>
-        <label class="join-label" for="room-code">Code de la salle</label>
+        <div class="mode-config mode-join-config"><label class="join-label" for="room-code">Code de la salle</label>
         <div class="m-join">
           <input id="room-code" type="text" maxlength="5" placeholder="CODE" autocomplete="off" aria-label="Code de la salle">
           <button class="m-btn" id="btn-join" type="button">Rejoindre</button>
         </div>
-        <button class="m-btn primary big" id="btn-create" type="button">Créer une salle</button><button class="m-btn big hunt-entry" id="btn-hunt-duel" type="button">🔎 Duel chasse aux indices</button><button class="m-btn big case-entry" id="btn-case-duel" type="button">⌕ Duel d’enquête</button>
+        </div><button class="m-btn primary big mode-main" id="btn-create" type="button"><span>Créer une salle</span><svg class="mode-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg></button><div class="mode-alternatives"><button class="m-btn big hunt-entry mode-tile" id="btn-hunt-duel" type="button"><svg class="mode-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5M8 10h4"/></svg><span>Duel chasse aux indices</span></button><button class="m-btn big case-entry mode-tile" id="btn-case-duel" type="button"><svg class="mode-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5C8 2 4 3 3 4v15c3-1 6-1 9 2 3-3 6-3 9-2V4c-3-1-6-2-9 1zm0 0v16M6 8h3m6 0h3"/></svg><span>Duel d’enquête</span></button></div>
       </section>
     </div>
 
@@ -285,7 +285,7 @@
 <script src="data.js?v=9" defer></script>
 <script src="net.js?v=7" defer></script>
 <script src="cases.js?v=38" defer></script>
-<script src="game.js?v=46" defer></script>
+<script src="game.js?v=47" defer></script>
 <script src="sync.js?v=10" defer></script>
 <div id="case-news" class="case-news" role="dialog" aria-label="Une du journal" hidden></div>
 </body>
