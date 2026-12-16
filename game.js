@@ -149,11 +149,33 @@ async function monumentWiki(m) {
       if (link) { lang = LNG; title = link; }
     } catch (_) {}
   }
-  const j = await api(lang,{action:'query',prop:'extracts|pageimages|info',exintro:'1',explaintext:'1',piprop:'thumbnail',pithumbsize:'700',inprop:'url',redirects:'1',titles:title});
+  const j = await api(lang,{action:'query',prop:'extracts|info',exintro:'1',explaintext:'1',inprop:'url',redirects:'1',titles:title});
   const page = Object.values(j.query?.pages || {})[0];
   if (!page || page.missing !== undefined) throw Error('Wikipedia');
   const result = {lang, url:page.fullurl || ('https://' + lang + '.wikipedia.org/wiki/' + encodeURIComponent(title.replace(/ /g,'_'))), image:page.thumbnail?.source, intro:page.extract};
   return result;
+}
+// Une référence photographique unique, décodée avant affichage, partagée par les deux vues.
+const collectionPhotoJobs = new Map(), collectionPhotoReady = new Map();
+function collectionPhoto(m) {
+  if(collectionPhotoJobs.has(m.id))return collectionPhotoJobs.get(m.id);
+  const job=(async()=>{
+    const wiki=await wikiPhoto(m);
+    const shot=(store.get(DEX_SHOTS_KEY)||{})[m.id];
+    const fallback=S.key&&shot?.pano?staticUrl(shot):null;
+    for(const src of [...new Set([wiki,fallback].filter(Boolean))]){
+      try{
+        const image=new Image();image.referrerPolicy='no-referrer';image.src=src;
+        await image.decode();
+        collectionPhotoReady.set(m.id,src);
+        return src;
+      }catch(_){}
+    }
+    return null;
+  })();
+  collectionPhotoJobs.set(m.id,job);
+  job.then(src=>{if(!src)collectionPhotoJobs.delete(m.id);});
+  return job;
 }
 function openMonumentDetail(m) {
   const best = store.get(BEST_KEY) || {};
@@ -195,14 +217,16 @@ function openMonumentDetail(m) {
     img.onload = () => { if (current()) {img.hidden = false;status.hidden = true;zoom.disabled = false;} };
     img.onerror = () => { if (current()) {img.hidden = true;status.hidden = false;zoom.disabled = true;status.textContent = dexLabel('Photo indisponible','Photo unavailable');} };
     img.src = src;
+    if(img.complete&&img.naturalWidth){img.hidden=false;status.hidden=true;zoom.disabled=false;}
   };
-  wikiPhoto(m).then(showImage);
+  const cached=collectionPhotoReady.get(m.id);
+  if(cached)showImage(cached);
+  else collectionPhoto(m).then(showImage);
   dexWikiCache.get(m.id).then(data => {
     if (!current()) return;
     if (data) {
       $('#mon-wiki-link').href = data.url;
       $('#mon-wiki-link').textContent = 'Wikipédia (' + data.lang + ')';
-      if (data.image) showImage(data.image);
       if (data.intro) {
         const intro = data.intro.trim();
         const cut = intro.length > 850 ? intro.lastIndexOf(' ',850) : -1;
@@ -228,16 +252,19 @@ function recentDiscoveryCard(m,best) {
   return dexCard(m,best).replace(/(aria-haspopup="dialog">)/,'$1<span class="recent-thumb" aria-hidden="true"><svg viewBox="0 0 32 32" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 13L16 5l12 8H4ZM7 15v10m6-10v10m6-10v10m6-10v10M4 27h24"/></svg><img class="recent-photo" alt="" hidden decoding="async" referrerpolicy="no-referrer"></span>');
 }
 function loadRecentPhotos() {
-  const shots=store.get(DEX_SHOTS_KEY)||{};
   for(const card of $('#discoveries').querySelectorAll('button[data-monument]')){
     const m=byId(card.dataset.monument),img=card.querySelector('.recent-photo');
     if(!m||!img)continue;
-    const fallback=()=>S.key&&shots[m.id]?.pano?staticUrl(shots[m.id]):'';
-    const current=()=>card.isConnected&&card.dataset.monument===m.id;
-    let triedFallback=false;
-    img.onload=()=>{if(current()){img.hidden=false;img.parentElement.classList.add('loaded');}};
-    img.onerror=()=>{if(!current())return;const src=fallback();if(!triedFallback&&src){triedFallback=true;img.src=src;}else{img.hidden=true;img.parentElement.classList.remove('loaded');}};
-    wikiPhoto(m).then(src=>{if(!current())return;if(src)img.src=src;else{const shot=fallback();if(shot){triedFallback=true;img.src=shot;}}});
+    const show=src=>{
+      if(!src||!card.isConnected)return;
+      const ready=()=>{if(card.isConnected){img.hidden=false;img.parentElement.classList.add('loaded');}};
+      img.onload=ready;
+      img.onerror=()=>{img.hidden=true;img.parentElement.classList.remove('loaded');};
+      img.src=src;
+      if(img.complete&&img.naturalWidth)ready();
+    };
+    const cached=collectionPhotoReady.get(m.id);
+    if(cached)show(cached);else collectionPhoto(m).then(show);
   }
 }
 function renderDex() {
