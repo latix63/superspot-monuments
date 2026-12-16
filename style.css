@@ -917,3 +917,17 @@ button.mon-detail-thumb:focus-visible { outline:2px solid var(--gold); outline-o
 @keyframes news-stamp{from{opacity:0;transform:rotate(-14deg) scale(3)}to{opacity:.85;transform:rotate(-14deg) scale(1)}}
 .news-close{display:block;margin:14px auto 0}
 @media(prefers-reduced-motion:reduce){.cold-rain,.cold-rain::after,.cold-lamp,.cold-lines p,.cold-env,.cold-cta,.ringing .phone-svg,.case-news.in .news,.news-stamp{animation-duration:.01s!important;animation-delay:0s!important;animation-iteration-count:1!important}}
+/* ---- Chasse aux indices ---- */
+.hunt-entry{margin-top:8px;color:#9fe0b4;border-color:#3e8a5a}
+.hunt-signal{position:absolute;z-index:8;left:50%;bottom:150px;transform:translateX(-50%);padding:8px 14px;border-radius:9px;border:1px solid #ffc43d;background:#141210e6;color:#ffe6a8;font-size:.9rem;box-shadow:0 0 18px #ffc43d55;animation:warm-pulse 1.8s ease-in-out infinite;pointer-events:none}
+.hunt-clue{position:absolute;z-index:9;top:46%;transform:translate(-50%,-50%) scale(var(--s,1));display:flex;flex-direction:column;align-items:center;gap:6px;border:0;background:none;cursor:pointer;filter:drop-shadow(0 4px 10px #000c);transition:left .15s linear}
+.hunt-clue svg{width:clamp(56px,7vw,86px);height:auto;animation:hunt-float 2.6s ease-in-out infinite;filter:drop-shadow(0 0 10px #ffc43dcc)}
+.hunt-clue span{padding:5px 10px;border-radius:7px;background:#251d14ee;border:1px solid #ffc43d;color:#ffe6a8;font-weight:700;font-size:.85rem;white-space:nowrap}
+.hunt-clue:hover svg{filter:drop-shadow(0 0 16px #ffd76a)}
+@keyframes hunt-float{50%{transform:translateY(-6px) rotate(-2deg)}}
+.hunt-pop{position:absolute;z-index:30;left:50%;top:16%;transform:translateX(-50%);width:min(440px,90vw);padding:14px 18px;border-radius:12px;background:linear-gradient(160deg,#2a2116,#15110c);border:1px solid #ffc43d;color:#f6e7c5;text-align:center;box-shadow:0 18px 40px #000a}
+.hunt-pop strong{display:block;color:#ffc43d;font-size:1.1rem;margin-bottom:4px}.hunt-pop p{margin:4px 0}.hunt-pop small{color:#bba980}
+.hunt-pop.show{animation:hunt-pop 6.5s ease-in-out both}
+@keyframes hunt-pop{0%{opacity:0;transform:translate(-50%,-20px) scale(.92)}8%{opacity:1;transform:translate(-50%,0) scale(1)}88%{opacity:1}100%{opacity:0}}
+.hunt-res{margin:8px 0;padding:10px 14px;border-radius:8px;background:#1b2a1f;border:1px solid #3e8a5a;color:#c9f0d4;text-align:center}
+@media(prefers-reduced-motion:reduce){.hunt-signal,.hunt-clue svg,.hunt-pop.show{animation:none}}
