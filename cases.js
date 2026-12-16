@@ -11,6 +11,7 @@
   const CASES = [
     {
       id: 'flatiron', no: '001',
+      stamp: 'George Washington', postcard: 'Fifth Avenue', year: '1902',
       intro: 'Minuit. Une enveloppe anonyme vient d’être glissée sous la porte du bureau. À l’intérieur, un carnet, une carte postale et le nom d’un témoin. À toi de retrouver le lieu avant ton rival.',
       map: { lat: 39.5, lng: -98.35, zoom: 3 },
       country: { answer: 'us', label: 'États-Unis', choices: [['us', 'États-Unis'], ['ca', 'Canada'], ['gb', 'Royaume-Uni'], ['au', 'Australie']] },
@@ -39,6 +40,7 @@
     },
     {
       id: 'porta-nigra', no: '002',
+      stamp: 'Coat of arms of Germany', postcard: 'Trier Cathedral', year: 'IIe siècle',
       intro: 'Une lettre cachetée de cire noire est arrivée ce matin. Son auteur prétend qu’une porte vieille de dix-huit siècles garde encore un secret. Il ne signe pas.',
       map: { lat: 51.1, lng: 10.4, zoom: 5 },
       country: { answer: 'de', label: 'Allemagne', choices: [['de', 'Allemagne'], ['at', 'Autriche'], ['ch', 'Suisse'], ['nl', 'Pays-Bas']] },
@@ -60,6 +62,7 @@
     },
     {
       id: 'ponte-vecchio', no: '003',
+      stamp: "Lorenzo de' Medici", postcard: 'Florence Cathedral', year: '1345',
       intro: 'Un carnet de croquis a été oublié dans un train de nuit. Le contrôleur l’a déposé au bureau : la dernière page montre un pont couvert de maisons, et une adresse griffonnée.',
       map: { lat: 42.5, lng: 12.5, zoom: 5 },
       country: { answer: 'it', label: 'Italie', choices: [['it', 'Italie'], ['es', 'Espagne'], ['fr', 'France'], ['gr', 'Grèce']] },
@@ -81,6 +84,7 @@
     },
     {
       id: 'belem-tower', no: '004',
+      stamp: 'Vasco da Gama', postcard: 'Alfama', year: '1520',
       intro: 'Le journal de bord d’un vieux navigateur a été retrouvé dans une malle. Sur la dernière page, il décrit la tour qui saluait les bateaux au départ. Où se trouve-t-elle ?',
       map: { lat: 39.6, lng: -8.0, zoom: 6 },
       country: { answer: 'pt', label: 'Portugal', choices: [['pt', 'Portugal'], ['es', 'Espagne'], ['br', 'Brésil'], ['ma', 'Maroc']] },
@@ -102,6 +106,7 @@
     },
     {
       id: 'kaminarimon', no: '005',
+      stamp: 'Mount Fuji', postcard: 'Tokyo Skytree', year: '941',
       intro: 'Une lettre écrite verticalement est arrivée au bureau, accompagnée d’un petit éventail. Son auteur parle d’une porte gardée par deux dieux. Il faut la trouver avant la nuit.',
       map: { lat: 36.5, lng: 138, zoom: 5 },
       country: { answer: 'jp', label: 'Japon', choices: [['jp', 'Japon'], ['cn', 'Chine'], ['kr', 'Corée du Sud'], ['tw', 'Taïwan']] },
@@ -123,6 +128,7 @@
     },
     {
       id: 'dancing-house', no: '006',
+      stamp: 'Coat of arms of the Czech Republic', postcard: 'Charles Bridge', year: '1996',
       intro: 'Un étudiant a disparu en laissant derrière lui un carnet rempli de croquis d’immeubles. Sur la dernière page, un seul mot souligné trois fois : « Ginger ». Retrouve l’endroit qu’il dessinait.',
       map: { lat: 49.8, lng: 15.5, zoom: 6 },
       country: { answer: 'cz', label: 'Tchéquie', choices: [['cz', 'Tchéquie'], ['sk', 'Slovaquie'], ['at', 'Autriche'], ['pl', 'Pologne']] },

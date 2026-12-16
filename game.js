@@ -551,7 +551,7 @@ function casePhoto(){
 }
 function selectCaseProof(i){
  const p=caseState(),c=curCase(),page=c.pages[i];if(!page||PAGE_STAGE[i]>p.stage)return;
- turnCasePage(p.selected,i);p.selected=i;renderArchive(i);
+ turnCasePage(p.selected,i);p.selected=i;setLens(false);renderScene(i);
  const first=!p.seen.includes(i);
  if(first){p.seen.push(i);caseLog('Pièce lue : '+page.title+'.');}
  const paper=$('#case-paper');paper.classList.remove('turn-page');void paper.offsetWidth;paper.classList.add('turn-page');
@@ -564,8 +564,8 @@ function selectCaseProof(i){
  }
  typeText($('#case-proof-text'),text,first);
  const decoded=p.decoded.includes(i);
- $('#case-decode').hidden=!page.loupe||decoded||p.stage>=3;
- $('#case-decode').textContent='🔍 Examiner à la loupe (+'+CASES.LOUPE_MS/1000+' s)';
+ $('#case-decode').hidden=!page.loupe||!SECRET_POS[i]||decoded;
+ $('#case-decode').textContent='🔍 Prendre la loupe';
  $('#case-decoded').textContent=decoded?'🔍 '+page.loupe:'';
  $('#case-witness').hidden=true;
  casePhoto();caseChanged();
@@ -586,8 +586,9 @@ function chooseCase(key){
   caseLog(['','Pays confirmé : ','Ville confirmée : ','Monument identifié : '][p.stage]+label+'.');
   $('#case-message').textContent=['','Pays identifié. La carte postale et la carte du pays sont accessibles.','Ville identifiée. Descends dans la rue : un témoin t’y attend.','Identité confirmée. Rapporte la preuve photographique !'][p.stage];
   if(p.stage===3){$('#hud-name').textContent=mText(S.m,'name');$('#hud-city').textContent=mText(S.m,'city');$('#hud-flag').hidden=false;$('#hints').hidden=false;renderHints();}
+  chapterCard(p.stage);
   if(p.stage===1)selectCaseProof(1);
-  if(p.stage===2){selectCaseProof(2);setTimeout(()=>{if($('#case-dialog').open)$('#case-dialog').close();toast('Suis le signal du témoin dans la rue et interroge-le.',4500);},1100);}
+  if(p.stage===2){selectCaseProof(2);setTimeout(()=>{if($('#case-dialog').open)$('#case-dialog').close();toast('Suis le signal du témoin dans la rue et interroge-le.',4500);},2300);}
  }else{
   p.wrong++;p.lockedUntil=Date.now()+20000;(p.struck[p.stage]=p.struck[p.stage]||[]).push(key);
   caseStamp(false,'FAUSSE PISTE');caseLog('Fausse piste : '+label+' (+'+CASES.ERROR_MS/1000+' s).');
@@ -598,24 +599,35 @@ function chooseCase(key){
 function openCaseBoard(){
  if(!caseActive()||!S.startAt||S.over)return;
  renderCase();
- if(!$('#case-dialog').open){$('#case-dialog').showModal();selectCaseProof(caseState().selected||0);$('#case-board').scrollTop=0;const book=$('#case-book');book.classList.remove('book-arrival');void book.offsetWidth;book.classList.add('book-arrival');}
+ if(!$('#case-dialog').open){$('#case-dialog').showModal();selectCaseProof(caseState().selected||0);$('#case-board').scrollTop=0;const book=$('#case-book');book.classList.remove('book-arrival');void book.offsetWidth;book.classList.add('book-arrival');if(!caseState().opened){caseState().opened=1;chapterCard(caseState().stage);}}
 }
 // Point de rencontre choisi dans le graphe réel des panoramas, transmis par l'hôte.
+// On marche de panorama en panorama en s'éloignant du départ jusqu'à 220 m au moins,
+// pour que le témoin se mérite (un panorama Google fait environ 10 m).
+const WITNESS_MIN_M=220,WITNESS_HOPS=45;
 async function prepareCaseWitness(spawn){
  if(spawn.witness)return spawn.witness;
- let current=spawn.pano,last=null;const visited=new Set([current]);
- for(let hop=0;hop<6;hop++){
+ const origin={lat:spawn.lat,lng:spawn.lng};
+ let current=spawn.pano,best=null,heading=spawn.h||0;const visited=new Set([current]);
+ for(let hop=0;hop<WITNESS_HOPS;hop++){
   let data;
   try{data=(await S.sv.getPanorama({pano:current})).data;}catch(e){break;}
   if(!data?.location?.latLng)break;
   const pos={pano:data.location.pano,lat:data.location.latLng.lat(),lng:data.location.latLng.lng()};
-  if(hop>0)last=pos;
-  const links=(data.links||[]).filter(l=>l.pano&&!visited.has(l.pano)).sort((a,b)=>Math.abs(((a.heading-spawn.h+540)%360)-180)-Math.abs(((b.heading-spawn.h+540)%360)-180)||a.pano.localeCompare(b.pano));
+  if(!Number.isFinite(origin.lat)){origin.lat=pos.lat;origin.lng=pos.lng;}
+  const dist=MON.distance(origin,pos);
+  if(hop>0&&(!best||dist>best.d))best={...pos,d:dist};
+  if(dist>=WITNESS_MIN_M)break;
+  // Lien qui éloigne le plus du départ, en gardant à peu près la même direction (pas de demi-tour)
+  const links=(data.links||[]).filter(l=>l.pano&&!visited.has(l.pano));
   if(!links.length)break;
-  current=links[0].pano;visited.add(current);
+  const turn=l=>Math.abs(((l.heading??heading)-heading+540)%360-180);
+  links.sort((a,b)=>turn(a)-turn(b)||String(a.pano).localeCompare(String(b.pano)));
+  const next=links.find(l=>turn(l)<100)||links[0];
+  heading=next.heading??heading;current=next.pano;visited.add(current);
  }
- if(!last)throw Error('Aucun point de rencontre relié au départ. Relance le dossier.');
- spawn.witness=last;return last;
+ if(!best)throw Error('Aucun point de rencontre relié au départ. Relance le dossier.');
+ spawn.witness={pano:best.pano,lat:best.lat,lng:best.lng};return spawn.witness;
 }
 function caseEncounterInfo(){
  if(!caseActive()||!S.startAt||S.over||caseState().stage!==2||caseState().photo||!S.spawn?.witness||!S.pano)return null;
@@ -694,16 +706,144 @@ function renderCaseHome(){
  const all=caseSolved(),n=CASES.list.filter(c=>all[c.id]).length;
  $('#btn-case-solo').textContent='⌕ Enquête solo · '+n+'/'+CASES.list.length+' dossiers';
 }
+// ---------- Carnet illustré : une mise en scène par pièce, et une loupe à promener ----------
+const wikiThumbs=new Map();
+function wikiThumb(title,size=640){
+ if(!title)return Promise.resolve(null);
+ const k=title+'|'+size;
+ if(!wikiThumbs.has(k)){
+  const url=`https://en.wikipedia.org/w/api.php?action=query&prop=pageimages&piprop=thumbnail&pithumbsize=${size}&redirects=1&format=json&origin=*&titles=${encodeURIComponent(title)}`;
+  wikiThumbs.set(k,fetch(url,{signal:AbortSignal.timeout(7000)}).then(r=>r.json()).then(j=>Object.values(j.query?.pages||{})[0]?.thumbnail?.source||null).catch(()=>null));
+ }
+ return wikiThumbs.get(k);
+}
+// Le détail caché de chaque pièce : écrit en tout petit, lisible seulement à la loupe
+const SECRET_POS=[{x:58,y:74,r:-4},{x:9,y:80,r:-2},null,{x:52,y:84,r:3}];
+function caseImg(el,promise){
+ el.classList.add('loading');
+ promise.then(src=>{
+  if(!src){el.classList.remove('loading');el.classList.add('noimg');return;}
+  const img=new Image();img.alt='';img.referrerPolicy='no-referrer';img.decoding='async';
+  img.onload=()=>{el.classList.remove('loading');el.prepend(img);requestAnimationFrame(()=>img.classList.add('in'));if(S.lensOn)cloneLens();};
+  img.onerror=()=>{el.classList.remove('loading');el.classList.add('noimg');};
+  img.src=src;
+ });
+}
+const sceneEl=(tag,cls,html)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(html!=null)e.innerHTML=html;return e;};
+function postmark(text){
+ return `<svg class="sc-postmark" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52" fill="none" stroke="currentColor" stroke-width="4"/><circle cx="60" cy="60" r="36" fill="none" stroke="currentColor" stroke-width="2"/><path id="pmk" d="M60 14a46 46 0 1 1-.1 0" fill="none"/><text font-size="13" font-weight="700" letter-spacing="2" fill="currentColor"><textPath href="#pmk">${esc(text)} ✦ ${esc(text)} ✦</textPath></text><text x="60" y="66" text-anchor="middle" font-size="15" font-weight="700" fill="currentColor">${new Date().getDate()}·${new Date().getMonth()+1}</text><path d="M118 40h80M118 52h80M118 64h80M118 76h80" stroke="currentColor" stroke-width="3"/></svg>`;
+}
+function renderScene(i){
+ const c=curCase(),p=caseState(),page=c.pages[i],scene=$('#case-scene');
+ scene.innerHTML='';scene.dataset.page=String(i);
+ const arch=(c.archives||[])[i];
+ const archSrc=arch?caseArchive(arch.file):null;
+ if(i===0){
+  const env=sceneEl('div','sc-envelope');
+  const letter=sceneEl('div','sc-letter',`<p class="sc-hand">${esc(page.text.split('. ')[0])}…</p><p class="sc-hand faint">— ${esc(c.witness?'X.':'')}</p>`);
+  const stamp=sceneEl('div','sc-stamp');caseImg(stamp,wikiThumb(c.stamp,240));
+  const photo=arch?sceneEl('div','sc-clip-photo'):null;if(photo)caseImg(photo,archSrc);
+  scene.append(env,letter,stamp,sceneEl('div','sc-mark',postmark('PAR AVION')));
+  if(photo)scene.append(photo);
+ }
+ if(i===1){
+  const card=sceneEl('button','sc-postcard'+(p.flipped?' flipped':''));card.type='button';card.setAttribute('aria-label','Retourner la carte postale');
+  const front=sceneEl('div','pc-front'),img=sceneEl('div','pc-photo');caseImg(img,archSrc?archSrc.then(s=>s||wikiThumb(c.postcard,640)):wikiThumb(c.postcard,640));
+  front.append(img,sceneEl('span','pc-caption','Bons baisers de…'));
+  const back=sceneEl('div','pc-back',`<p class="sc-hand">${esc(page.text)}</p><div class="pc-lines"></div>`);
+  const st=sceneEl('div','sc-stamp small');caseImg(st,wikiThumb(c.stamp,200));back.append(st,sceneEl('div','sc-mark small',postmark('POSTE')));
+  card.append(sceneEl('div','pc-inner'));card.firstChild.append(front,back);
+  card.onclick=()=>{if(S.lensOn)return;p.flipped=!card.classList.contains('flipped');card.classList.toggle('flipped',p.flipped);if(p.flipped&&!p.log.some(e=>e.x.startsWith('Carte postale retournée')))caseLog('Carte postale retournée : un message au dos.');saveAll();renderCaseLog();};
+  scene.append(card,sceneEl('span','sc-hint',p.flipped?'':'Clique pour retourner la carte'));
+ }
+ if(i===2){
+  const w=c.witness,fiche=sceneEl('div','sc-fiche',`<small>FICHE TÉMOIN</small><strong>${esc(w.name)}</strong><span>${esc(w.role)}</span><span class="sc-status">${p.photo?'Cliché remis ✓':p.asked.length?'Interrogé · '+p.asked.length+'/3':'À retrouver dans la rue'}</span>`);
+  const portrait=$('.street-witness svg')?.cloneNode(true);if(portrait){portrait.removeAttribute('role');portrait.setAttribute('aria-hidden','true');fiche.prepend(portrait);}
+  scene.append(fiche,sceneEl('div','sc-clip'));
+  if(p.photo){const pol=sceneEl('div','sc-polaroid');const ph=sceneEl('div','pol-photo');caseImg(ph,caseArchive(c.photoArchive).then(s=>s||wikiPhoto(S.m)));pol.append(ph,sceneEl('span','',esc(w.name)));scene.append(pol);}
+ }
+ if(i===3){
+  const torn=sceneEl('div','sc-torn');caseImg(torn,archSrc?archSrc.then(s=>s||wikiPhoto(S.m)):wikiPhoto(S.m));
+  scene.append(sceneEl('div','sc-plan'),torn,sceneEl('span','sc-label','ARCHIVES · '+esc(c.year||'')),sceneEl('div','sc-tape'));
+ }
+ const pos=SECRET_POS[i];
+ if(pos&&page.loupe){
+  const sec=sceneEl('span','case-secret'+(p.decoded.includes(i)?' found':''),esc(page.loupe));
+  sec.style.left=pos.x+'%';sec.style.top=pos.y+'%';sec.style.setProperty('--r',pos.r+'deg');
+  scene.append(sec);
+ }
+ if(S.lensOn)cloneLens();
+}
+// Loupe : on la promène sur la pièce ; rester une demi-seconde sur le détail caché le révèle (+30 s)
+let lensHold=0;
+function cloneLens(){
+ const scene=$('#case-scene'),lens=$('#case-lens'),r=scene.getBoundingClientRect();
+ const inner=lens.firstElementChild;inner.innerHTML=scene.innerHTML;inner.dataset.page=scene.dataset.page;
+ inner.style.width=r.width+'px';inner.style.height=r.height+'px';
+}
+function setLens(on){
+ const i=caseState().selected,page=curCase().pages[i];
+ S.lensOn=!!on&&!!page?.loupe&&!!SECRET_POS[i];
+ $('#case-scene-wrap').classList.toggle('lens-on',S.lensOn);
+ $('#case-decode').textContent=S.lensOn?'Ranger la loupe':'🔍 Prendre la loupe';
+ $('#case-decode').setAttribute('aria-pressed',String(S.lensOn));
+ if(S.lensOn){cloneLens();$('#case-loupe-tip').textContent='Promène la loupe sur la pièce. Trouver le détail caché coûte '+CASES.LOUPE_MS/1000+' s.';}
+ else{$('#case-lens').hidden=true;$('#case-loupe-tip').textContent='';clearTimeout(lensHold);lensHold=0;}
+}
+function moveLens(e){
+ if(!S.lensOn)return;
+ const wrap=$('#case-scene-wrap'),scene=$('#case-scene'),lens=$('#case-lens'),r=scene.getBoundingClientRect();
+ const x=e.clientX-r.left,y=e.clientY-r.top;
+ if(x<0||y<0||x>r.width||y>r.height){lens.hidden=true;return;}
+ const Z=2.6,R=lens.offsetWidth/2||70;
+ lens.hidden=false;lens.style.transform=`translate(${x-R}px,${y-R}px)`;
+ lens.firstElementChild.style.transform=`translate(${R-x*Z}px,${R-y*Z}px) scale(${Z})`;
+ const sec=scene.querySelector('.case-secret:not(.found)');
+ if(!sec){clearTimeout(lensHold);lensHold=0;return;}
+ const s=sec.getBoundingClientRect(),hit=e.clientX>s.left-14&&e.clientX<s.right+14&&e.clientY>s.top-14&&e.clientY<s.bottom+14;
+ if(hit&&!lensHold)lensHold=setTimeout(revealSecret,450);
+ if(!hit&&lensHold){clearTimeout(lensHold);lensHold=0;}
+ wrap.classList.toggle('lens-hot',hit);
+}
+function revealSecret(){
+ lensHold=0;
+ const p=caseState(),i=p.selected,page=curCase().pages[i];
+ if(!page?.loupe||p.decoded.includes(i)||p.stage>=3&&i!==3)return;
+ p.decoded.push(i);caseLog('Détail trouvé à la loupe sur « '+page.title+' » (+'+CASES.LOUPE_MS/1000+' s).');
+ $('#case-scene .case-secret')?.classList.add('found');
+ $('#case-decoded').textContent='🔍 '+page.loupe;$('#case-decoded').classList.remove('pop');void $('#case-decoded').offsetWidth;$('#case-decoded').classList.add('pop');
+ setLens(false);$('#case-decode').hidden=true;caseChanged();
+}
+// Carton de chapitre, façon générique de film
+function chapterCard(stage){
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const c=$('#case-chapter-card'),t=[['CHAPITRE I','Le pays'],['CHAPITRE II','La ville'],['CHAPITRE III','Le témoin'],['CHAPITRE IV','La preuve']][stage];
+ if(!t)return;
+ c.innerHTML=`<small>DOSSIER ${esc(curCase().no)}</small><strong>${t[0]}</strong><em>${t[1]}</em>`;
+ c.classList.remove('play');void c.offsetWidth;c.classList.add('play');
+}
+// Le carnet suit légèrement la souris
+function tiltBook(e){
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches||matchMedia('(pointer: coarse)').matches)return;
+ const b=$('#case-book'),r=b.getBoundingClientRect();
+ const dx=(e.clientX-r.left)/r.width-.5,dy=(e.clientY-r.top)/r.height-.5;
+ b.style.setProperty('--tx',(dy*-2.2).toFixed(2)+'deg');b.style.setProperty('--ty',(dx*3).toFixed(2)+'deg');
+}
+function initScene(){
+ const wrap=$('#case-scene-wrap');
+ wrap.addEventListener('pointermove',moveLens);
+ wrap.addEventListener('pointerdown',e=>{if(S.lensOn){wrap.setPointerCapture?.(e.pointerId);moveLens(e);}});
+ wrap.addEventListener('pointerleave',()=>{$('#case-lens').hidden=true;});
+ $('#case-board').addEventListener('pointermove',tiltBook);
+ $('#case-board').addEventListener('pointerleave',()=>{const b=$('#case-book');b.style.setProperty('--tx','0deg');b.style.setProperty('--ty','0deg');});
+}
 function initCase(){
  renderCaseHome();
  $('#btn-case-solo').onclick=()=>{if(checkIdentity())startSolo($('#solo-diff').value,true);};
  $('#btn-case-duel').onclick=()=>{if(checkIdentity())createRoom(true);};
  $('#case-files').onclick=e=>{const b=e.target.closest('[data-proof]');if(b&&!b.disabled)selectCaseProof(+b.dataset.proof);};
- $('#case-decode').onclick=()=>{
-  const p=caseState(),i=p.selected,page=curCase().pages[i];
-  if(!page?.loupe||p.decoded.includes(i)||p.stage>=3)return;
-  p.decoded.push(i);caseLog('Loupe sur « '+page.title+' » (+'+CASES.LOUPE_MS/1000+' s).');selectCaseProof(i);
- };
+ $('#case-decode').onclick=()=>setLens(!S.lensOn);
+ initScene();
  $('#case-choices').onclick=e=>{const b=e.target.closest('[data-key]');if(b&&!b.disabled)chooseCase(b.dataset.key);};
  $('#case-prev').onclick=()=>selectCaseProof(caseState().selected-1);
  $('#case-next').onclick=()=>selectCaseProof(caseState().selected+1);
