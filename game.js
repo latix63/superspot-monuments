@@ -94,11 +94,33 @@ function dexCard(m, best) {
   if (!best[m.id]) {
     return `<div class="dex-item hidden-mon">${flag}<span class="dex-blur" aria-hidden="true"></span></div>`;
   }
-  return `<button type="button" class="dex-item got" data-monument="${esc(m.id)}" aria-haspopup="dialog">${flag}<span>${esc(mText(m, 'name'))}<small>${esc(mText(m, 'city'))}</small></span><b>${MON.fmtClock(best[m.id])}</b></button>`;
+  return `<button type="button" class="dex-item got" data-monument="${esc(m.id)}" aria-haspopup="dialog">${flag}<span>${esc(mText(m, 'name'))}${dexFavorites().has(m.id) ? '<i class="dex-favorite-star" aria-label="'+esc(dexLabel('Favori','Favorite'))+'"> ★</i>' : ''}<small>${esc(mText(m, 'city'))}</small></span><b>${MON.fmtClock(best[m.id])}</b></button>`;
 }
 
 
 const DEX_SHOTS_KEY = 'superspot.mon.shots';
+const DEX_FAVORITES_KEY = 'superspot.mon.favorites';
+function dexFavorites() {
+  const values = store.get(DEX_FAVORITES_KEY);
+  return new Set(Array.isArray(values) ? values : []);
+}
+function renderFavoriteButton(id) {
+  const button = $('#favorite-monument-detail');
+  const active = dexFavorites().has(id);
+  button.setAttribute('aria-pressed', String(active));
+  button.textContent = active ? dexLabel('★ Favori','★ Favorite') : dexLabel('☆ Favori','☆ Favorite');
+  button.title = active ? dexLabel('Retirer des favoris','Remove from favorites') : dexLabel('Ajouter aux favoris','Add to favorites');
+}
+function toggleMonumentFavorite() {
+  const dialog = $('#monument-detail');
+  const id = dialog.dataset.monument;
+  if (!dialog.open || !byId(id) || !(store.get(BEST_KEY) || {})[id]) return;
+  const values = dexFavorites();
+  if (values.has(id)) values.delete(id); else values.add(id);
+  store.set(DEX_FAVORITES_KEY, [...values]);
+  renderFavoriteButton(id);
+  renderDex();
+}
 const dexLabel = (fr, en) => LNG === 'fr' ? fr : en;
 const dexWikiCache = new Map();
 // Wikipedia supplies image and history; fact sheets are stored in data.js.
@@ -148,6 +170,7 @@ function openMonumentDetail(m) {
     el.querySelector('img').onerror = () => { el.hidden = true; };
   }
   dialog.dataset.monument = m.id;
+  renderFavoriteButton(m.id);
   if (!dialog.open) dialog.showModal();
   body.scrollTop = 0;
   if (!dexWikiCache.has(m.id)) {
@@ -183,8 +206,9 @@ function openMonumentDetail(m) {
 function renderCollection() {
   const best = store.get(BEST_KEY) || {};
   const status = $('#dex-status').value, country = $('#dex-country').value;
+  const favorites = dexFavorites();
   const items = MONUMENTS.filter(m => (!country || country === m.cc) &&
-    (status === 'all' || !!best[m.id] === (status === 'found')));
+    (status === 'all' || (status === 'favorites' ? !!best[m.id] && favorites.has(m.id) : !!best[m.id] === (status === 'found'))));
   items.sort((a,b) => Number(!!best[b.id]) - Number(!!best[a.id]) ||
     countryName(a.cc).localeCompare(countryName(b.cc), window.LOC || 'fr'));
   $('#dex-grid').innerHTML = items.map(m => dexCard(m, best)).join('') ||
@@ -234,6 +258,8 @@ function initCollection() {
   };
   $('#close-dex').onclick = () => dialog.close();
   $('#close-monument-detail').onclick = () => $('#monument-detail').close();
+  $('#favorite-monument-detail').onclick = toggleMonumentFavorite;
+  $('#dex-status').querySelector('[value="favorites"]').textContent = dexLabel('Mes favoris','My favorites');
 }
 
 function renderResume() {
