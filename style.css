@@ -803,3 +803,31 @@ button.mon-detail-thumb:focus-visible { outline:2px solid var(--gold); outline-o
 @media(max-width:680px){.case-scene{height:210px}.sc-stamp{width:64px;height:78px}.sc-fiche{grid-template-columns:56px 1fr;font-size:.75rem}.sc-fiche svg{width:56px}.case-lens{width:120px;height:120px}.case-chapter-card strong{font-size:2.2rem}}
 @media(prefers-reduced-motion:reduce){.case-scene *,.case-book{animation:none!important;transition:none!important}#case-dialog::after{animation:none}}
 .case-scene .sc-stamp,.case-scene .sc-mark{position:absolute}
+/* ---- Enquête v37 : ambiance ---- */
+.case-head-tools{display:flex;gap:8px;align-items:center}#case-sound{min-width:44px}
+/* intro façon film : bandes noires, grain, lumière qui balaie */
+.intro.cinema{background:#000c}
+.intro.cinema::before,.intro.cinema::after{content:'';position:absolute;left:0;right:0;height:11vh;background:#000;z-index:1;animation:letterbox 1s cubic-bezier(.2,.8,.2,1) both}
+.intro.cinema::before{top:0}.intro.cinema::after{bottom:0;animation-name:letterbox-b}
+@keyframes letterbox{from{transform:translateY(-100%)}}@keyframes letterbox-b{from{transform:translateY(100%)}}
+.intro.cinema .intro-card{position:relative;z-index:2;background:radial-gradient(ellipse at 50% 0,#4a3215 0,#15110c 70%);border-color:#8e6e34;animation:case-card-in 1.2s .3s ease-out both}
+.intro.cinema .intro-card::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(105deg,#0000 30%,#ffd88a22 48%,#0000 62%) -200% 0/250% 100% no-repeat;animation:light-sweep 4s 1.4s ease-in-out infinite}
+.intro.cinema #intro-story{font-family:Georgia,serif;min-height:4.8em}
+@keyframes case-card-in{from{opacity:0;transform:translateY(20px) scale(.97);filter:blur(4px)}}
+@keyframes light-sweep{to{background-position:200% 0}}
+/* rue : film noir pendant la recherche du témoin */
+#case-noir{display:none;position:absolute;inset:0;z-index:4;pointer-events:none}
+.case-noir #case-noir{display:block;backdrop-filter:sepia(.35) saturate(.75) contrast(1.06);-webkit-backdrop-filter:sepia(.35) saturate(.75) contrast(1.06);
+ background:radial-gradient(ellipse at center,#0000 45%,#000a 100%)}
+.case-noir #case-noir::after{content:'';position:absolute;inset:-50%;opacity:.13;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");animation:grain .9s steps(6) infinite}
+@keyframes grain{0%{transform:translate(0,0)}20%{transform:translate(-4%,3%)}40%{transform:translate(3%,-5%)}60%{transform:translate(-6%,-2%)}80%{transform:translate(5%,4%)}100%{transform:translate(0,0)}}
+/* signal chaud / froid */
+#case-street-signal{transition:border-color .6s,box-shadow .6s,color .6s}
+#case-street-signal[data-warm=icy]{border-color:#6fa8dc;color:#cfe5ff;box-shadow:0 0 18px #6fa8dc55}
+#case-street-signal[data-warm=cold]{border-color:#8fb7d8;color:#e1eefb;box-shadow:0 0 16px #8fb7d844}
+#case-street-signal[data-warm=warm]{border-color:#e0b860;color:#fbe7b5;box-shadow:0 0 18px #e0b86066}
+#case-street-signal[data-warm=hot]{border-color:#f08a3c;color:#ffd9b8;box-shadow:0 0 22px #f08a3c88;animation:warm-pulse 1.4s ease-in-out infinite}
+#case-street-signal[data-warm=burning]{border-color:#ff4a2a;color:#ffe0d6;box-shadow:0 0 28px #ff4a2aaa;animation:warm-pulse .7s ease-in-out infinite}
+@keyframes warm-pulse{50%{box-shadow:0 0 6px #0000}}
+#case-street-arrow[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){.intro.cinema::before,.intro.cinema::after,.intro.cinema .intro-card,.intro.cinema .intro-card::after,.case-noir #case-noir::after,#case-street-signal{animation:none!important}}
