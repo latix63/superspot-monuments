@@ -55,7 +55,7 @@
       'This fortified 14th-century bridge took almost 70 years to build. Legend says the architect made a pact with the devil; a small carved devil still clings to the central tower.',
       ['Il enjambe le Lot, à l\'ouest de la vieille ville.', 'Trois tours carrées le surmontent ; il est réservé aux piétons.', 'Au bout de la rue du Président-Wilson, côté gare.'],
       ['It spans the river Lot, west of the old town.', 'Three square towers stand on it; it is for pedestrians only.', 'At the end of Rue du Président-Wilson, near the station.']),
-    M('gros-horloge', 'fr', 49.44094, 1.09019, 120, 15, 25, 'Gros-Horloge', 'Gros-Horloge', 'Rouen', 'Rouen',
+    M('gros-horloge', 'fr', 49.441559, 1.091184, 120, 15, 25, 'Gros-Horloge', 'Gros-Horloge', 'Rouen', 'Rouen',
       'Son mécanisme, l\'un des plus anciens de France, date de 1389. L\'horloge dorée à une seule aiguille enjambe la rue sur une arche Renaissance.',
       'Its mechanism, one of the oldest in France, dates from 1389. The golden one-handed clock spans the street on a Renaissance arch.',
       ['Elle est dans le centre ancien, entre la cathédrale et la place du Vieux-Marché.', 'Elle est posée sur une arche au-dessus d\'une rue piétonne commerçante.', 'Rue du Gros-Horloge.'],
