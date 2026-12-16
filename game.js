@@ -202,6 +202,16 @@ function initHome() {
   $('#btn-hint').addEventListener('click', askHint);
   $('#btn-story').addEventListener('click', () => showIntro(false));
   $('#btn-intro').addEventListener('click', onIntroClose);
+  $('#btn-start-view').addEventListener('click', () => {
+    if (!S.pano || !S.spawn || S.over) return;
+    S.pano.setPano(S.spawn.pano);
+    S.pano.setPov({ heading: S.spawn.h, pitch: 0 });
+    S.pano.setZoom(1);
+  });
+  $('.hud-compass').addEventListener('click', () => {
+    if (!S.pano || S.over) return;
+    S.pano.setPov({ heading: 0, pitch: S.pano.getPov().pitch });
+  });
   $('#btn-quit').addEventListener('click', quitGame);
   $('#btn-intro-quit').addEventListener('click', quitGame);
   $('#hints h3').addEventListener('click', () => $('#hints').classList.toggle('collapsed'));
@@ -211,7 +221,7 @@ function initHome() {
   $('#btn-home').addEventListener('click', () => { if (S.duel) leaveDuel(true); else { store.del(SOLO_KEY); goHome(); } });
   document.addEventListener('keydown', (e) => {
     if (document.body.dataset.screen !== 'scr-game' || e.target.closest('input,select,textarea')) return;
-    if (e.code === 'Space') { e.preventDefault(); shoot(); }
+    if (e.code === 'Space' && !e.target.closest('#btn-start-view, .hud-compass')) { e.preventDefault(); shoot(); }
     else if (e.key === '+' || e.key === '=') zoomBy(0.5);
     else if (e.key === '-') zoomBy(-0.5);
     else if (e.key === 'Escape' && !$('#intro').hidden) onIntroClose();
@@ -422,6 +432,8 @@ async function openRound({ m, spawn, pic = null, path = null, startAt, asked = 0
   updateMarker();
   if (S.zone) { S.zone.setMap(null); S.zone = null; }
   if (S.resetMinimap) S.resetMinimap();
+  $('#hud-round').textContent = '';
+  $('#hud-opp').hidden = !S.duel;
   $('#hud-name').textContent = mText(m, 'name');
   $('#hud-city').textContent = mText(m, 'city');
   $('#hud-flag').src = flagUrl(m.cc);
@@ -483,9 +495,10 @@ const elapsed = () => (S.startAt ? Math.max(0, Date.now() - S.startAt) : 0);
 function tickRound() {
   if (document.body.dataset.screen !== 'scr-game' || S.over) return;
   if (S.duel) renderOpp();
-  if (!S.startAt) { $('#hud-clock').textContent = '0:00'; $('#btn-hint').hidden = true; $('#hint-next').textContent = ''; return; }
   const el = elapsed();
   $('#hud-clock').textContent = MON.fmtClock(el);
+  $('#clock-arc').setAttribute('stroke-dashoffset', Math.min(100, 100 * el / MON.ROUND_MS));
+  if (!S.startAt) { $('#btn-hint').hidden = true; $('#hint-next').textContent = ''; return; }
   const n = MON.hintsUnlocked(el, S.asked);
   if (n !== S.shownHints) { if (S.shownHints && n > S.shownHints) toast('Nouvel indice !'); renderHints(); }
   const next = MON.nextHintIn(el, S.asked);
