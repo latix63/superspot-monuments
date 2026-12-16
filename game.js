@@ -1229,7 +1229,7 @@ let missionPreferredModel=MISSION_MODELS[0];
 async function askGemini(img,m){
  const started=performance.now();
  const key=geminiKey();let last;
- const prompt=`Street View photo. Is ${m.what} clearly visible and recognisable? Reject ambiguous evidence. JSON only: {"ok":boolean,"confidence":number 0 to 1,"seen":"French, max 5 words"}.`;
+ const prompt=m.monument?`Inspect only the pixels of this Street View photograph. Is the actual monument ${m.what} clearly visible and recognisable in the photograph? Require distinctive visible architectural or sculptural features of this exact monument, not merely nearby streets, buildings, vehicles, signs, maps or its name. Reject if hidden, off-frame, too small to identify, or uncertain. Do not infer visibility from location. JSON only: {"ok":boolean,"confidence":number 0 to 1,"seen":"French, max 5 words"}.`:`Street View photo. Is ${m.what} clearly visible and recognisable? Reject ambiguous evidence. JSON only: {"ok":boolean,"confidence":number 0 to 1,"seen":"French, max 5 words"}.`;
  for(const model of [missionPreferredModel,...MISSION_MODELS.filter(x=>x!==missionPreferredModel)]){
   try{
    const res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`,{method:'POST',referrerPolicy:'no-referrer-when-downgrade',headers:{'Content-Type':'application/json'},
@@ -1241,13 +1241,13 @@ async function askGemini(img,m){
    const j=JSON.parse((txt.match(/\{[\s\S]*\}/)||['{}'])[0]);
    if(typeof j.ok!=='boolean'||!Number.isFinite(j.confidence))throw Error('Invalid Gemini result');
    missionPreferredModel=model;
-   return {ok:j.ok&&j.confidence>=.5,seen:String(j.seen||'').slice(0,80),ms:Math.round(performance.now()-started)};
+   return {ok:j.ok&&j.confidence>=(m.monument?.8:.5),seen:String(j.seen||'').slice(0,80),ms:Math.round(performance.now()-started)};
   }catch(e){last=e;if(e.status===403)break;}
  }
  throw last||new Error('Gemini');
 }
 // Photo qui ne montre pas le monument : on la soumet à la mission en cours
-async function tryMission(shot){
+async function tryMission(shot,image=null){
  const m=currentMission();
  if(!m||S.missionBusy)return false;
  S.missionBusy=true;renderMission();
@@ -1255,7 +1255,7 @@ async function tryMission(shot){
  const round=S.huntRoundToken;
  try{
   const captureStarted=performance.now();
-  const ok=await askGemini(await shotBase64(shot),m);
+  const ok=await askGemini(image||await shotBase64(shot),m);
   const analysisTime=((performance.now()-captureStarted)/1000).toFixed(1)+' s';
   if(S.over||S.huntRoundToken!==round||currentMission()?.j!==m.j)return true;
   $('#toast').classList.remove('on');
@@ -1609,7 +1609,7 @@ async function findMonumentView(m) {
 // ---------------------------------------------------------------------
 async function openRound({ m, spawn, pic = null, path = null, startAt, asked = 0, req = 0, found = null, view = null, tag = '', caseData=null, huntFound=null, huntLastHint=0, localHuntClues=null }) {
   S.huntLastHint=Number.isFinite(huntLastHint)?huntLastHint:0; S.huntPopupKey=''; $('#hunt-mission').classList.remove('expanded');$('#hunt-panel-toggle').setAttribute('aria-expanded','false'); $('#hunt-active-popup').hidden=true; clearTimeout(S.huntActiveT);
-  S.huntFound=Array.isArray(huntFound)?huntFound.filter(i=>Number.isInteger(i)&&i>=100&&i<200):[]; S.huntRoundToken={};S.huntSkippedKinds=new Map();S.huntLastSkippedKind=null;S.huntSearch=null;S.missionBusy=false;S.localHuntClues=newHuntSlots(localHuntClues,spawn.clues); if(S.huntCircle){S.huntCircle.setMap(null);S.huntCircle=null;} S.huntCircleKey='';
+  S.huntFound=Array.isArray(huntFound)?huntFound.filter(i=>Number.isInteger(i)&&i>=100&&i<200):[]; S.huntRoundToken={};S.monumentCheck=null;S.huntSkippedKinds=new Map();S.huntLastSkippedKind=null;S.huntSearch=null;S.missionBusy=false;S.localHuntClues=newHuntSlots(localHuntClues,spawn.clues); if(S.huntCircle){S.huntCircle.setMap(null);S.huntCircle=null;} S.huntCircleKey='';
   S.caseData=Object.assign(newCase(),caseData||{}); $('#case-photo').removeAttribute('src'); delete $('#case-photo').dataset.case; $('#case-message').textContent=''; $('#case-choices').dataset.key='';$('#case-stamp').className='case-stamp'; $('#case-proof-title').textContent='Sélectionne une preuve'; $('#case-proof-text').textContent=''; $('#case-decoded').textContent=''; $('#case-decode').hidden=true;
   $('#lot-feedback').hidden = true;
   $('#hint-photo-wrap').hidden=true; const previewImage=$('#hint-photo'); previewImage.onload=null; previewImage.onerror=null; previewImage.removeAttribute('src'); S.targetPreview={monument:m};
@@ -1847,10 +1847,10 @@ function staticUrl(shot) {
   const p = new URLSearchParams({ size: '640x400', pano: shot.pano, heading: (+shot.h).toFixed(1), pitch: (+shot.p).toFixed(1), fov: (+shot.fov).toFixed(1), return_error_code: 'true', key: S.key });
   return `https://maps.googleapis.com/maps/api/streetview?${p}`;
 }
-function shoot() {
+async function shoot() {
   if(caseActive()&&caseState().stage<3){toast('Identifie d’abord le monument dans ton dossier.');return;}
   if (!S.pano || S.over || !S.startAt || document.body.dataset.screen !== 'scr-game') return;
-  if (Date.now() - S.lastShot < 1500) return;
+  if (S.monumentCheck||S.missionBusy||Date.now() - S.lastShot < 1500) return;
   S.lastShot = Date.now();
   const f = $('#flash');
   f.classList.remove('on'); void f.offsetWidth; f.classList.add('on');
@@ -1865,8 +1865,25 @@ function shoot() {
     return;
   }
   const shot = { pano: S.pano.getPano(), h: Math.round(pov.heading * 10) / 10, p: Math.round(pov.pitch * 10) / 10, fov: Math.round(fov * 10) / 10 };
-  const found = { ms: elapsed(), shot };
-  if (S.duel) duelFound(found); else soloFound(found);
+  const captureMs=elapsed(), monument=S.m, round=S.huntRoundToken, check={};
+  S.monumentCheck=check;
+  const current=()=>S.monumentCheck===check&&S.huntRoundToken===round&&S.m===monument&&!S.over&&document.body.dataset.screen==='scr-game';
+  toast('📸 Vérification du monument…',20000);
+  try{
+    const image=await shotBase64(shot);
+    if(!current())return;
+    const result=await askGemini(image,{monument:true,what:mText(monument,'name')+' ('+mText(monument,'city')+'), '+mText(monument,'story')});
+    if(!current())return;
+    $('#toast').classList.remove('on');
+    if(result.ok){
+      const found={ms:captureMs,shot};
+      if(S.duel)duelFound(found);else soloFound(found);
+    }else if(huntActive()&&currentMission()){
+      await tryMission(shot,image);
+    }else toast('Monument non reconnu sur la photo. Cadre-le clairement et réessaie.',3500);
+  }catch(e){
+    if(current())toast('Vérification visuelle indisponible : réessaie. Aucun monument validé.',4200);
+  }finally{if(S.monumentCheck===check)S.monumentCheck=null;}
 }
 function roundTimeout() {
   if (S.over) return;
