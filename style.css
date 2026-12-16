@@ -577,3 +577,14 @@ button.mon-detail-thumb:focus-visible { outline:2px solid var(--gold); outline-o
 
 /* Espacement entre la photographie et le titre de la manche */
 .intro-photo:not([hidden]) ~ #intro-name { margin-top: 16px; }
+
+/* Intro compacte : garder les commandes accessibles sans réduire le titre. */
+.intro-card .m-btn.big { padding:7px 14px; min-height:40px; font-size:1.15rem; }
+.intro-card .intro-wait:empty { display:none; }
+.intro-card .intro-quit { margin-top:8px; }
+@media (max-height:850px) {
+  .intro-card { padding:18px 24px; }
+  .intro-card .intro-hint { margin:10px 0; padding:9px 12px; }
+  .intro-card .intro-city { margin-bottom:10px; }
+  .intro-card .intro-photo { max-height:30dvh; }
+}
