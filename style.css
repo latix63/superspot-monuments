@@ -574,3 +574,6 @@ button.mon-detail-thumb:focus-visible { outline:2px solid var(--gold); outline-o
 #lot-dialog .m-btn:disabled { opacity:1; color:#d5d8df; background:linear-gradient(180deg,#2a2f39,#1d222b); border-color:#4b505a; cursor:not-allowed; }
 #lot-dialog #lot-close { color:#f5f5f7; flex:none; }
 @media(max-width:480px) { #lot-dialog header, #lot-dialog .lot-body { padding:14px; } }
+
+/* Espacement entre la photographie et le titre de la manche */
+.intro-photo:not([hidden]) ~ #intro-name { margin-top: 16px; }
