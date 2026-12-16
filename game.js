@@ -981,141 +981,130 @@ function caseNewspaper(found,total,g){
  el.querySelector('.news-close').onclick=close;
 }
 // =====================================================================
-//  Mode Chasse aux indices : photo et ville au départ, aucun indice ne tombe avec le temps.
-//  4 indices sont cachés dans les rues autour du départ (cercles dorés sur la carte) :
-//  il faut aller les trouver dans Street View pour débloquer la suite.
+//  Mode Chasse aux indices : la ville et un premier indice au départ, pas de photo,
+//  aucun indice ne tombe avec le temps. Des missions photo (« Photographie une pharmacie »)
+//  pointent vers de vrais lieux d'OpenStreetMap autour du départ (grand cercle doré).
+//  Gemini juge la photo ; chaque mission réussie débloque la suite :
+//  d'abord la photo du monument, puis les indices.
+//  Codage dans S.huntFound : 100+j mission j réussie, 200+j mission j passée.
 // =====================================================================
 const huntActive=()=>S.mode==='solo'?!!S.solo?.hunt:S.mode==='duel'&&!!S.duel?.cfg.hunt;
-const HUNT_N=4,HUNT_SEE_M=45,HUNT_NEAR_M=90;
-const HUNT_KINDS=[
- {k:'affiche',name:'une affiche déchirée',svg:'<rect x="8" y="6" width="48" height="60" rx="2" fill="#efe2c3" stroke="#6b4b2d" stroke-width="2"/><path d="M8 52l10 6 8-7 10 8 8-6 12 7v6H8z" fill="#c9b58e"/><text x="32" y="26" text-anchor="middle" font-size="9" font-weight="900" fill="#a3170e">AVIS</text><path d="M16 34h32M16 40h26M16 46h30" stroke="#6b4b2d" stroke-width="2"/>'},
- {k:'journal',name:'un journal oublié',svg:'<path d="M6 16h44v44H12a6 6 0 01-6-6z" fill="#ece6d8" stroke="#3a3530" stroke-width="2"/><path d="M50 16h8v38a6 6 0 01-6 6h-2z" fill="#d5cfbf" stroke="#3a3530" stroke-width="2"/><path d="M12 24h32M12 30h14M30 30h14M12 36h14M30 36h14M12 42h14M30 42h14M12 48h32" stroke="#3a3530" stroke-width="2"/>'},
- {k:'craie',name:'une flèche à la craie',svg:'<rect x="4" y="10" width="56" height="50" rx="4" fill="#4a4a46"/><path d="M14 44l22-22M36 22h-12M36 22v12" stroke="#f4f1e8" stroke-width="4" stroke-linecap="round" fill="none"/><circle cx="46" cy="46" r="5" fill="none" stroke="#f4f1e8" stroke-width="2.5"/>'},
- {k:'plan',name:'un plan annoté',svg:'<path d="M6 14l16-6 20 6 16-6v48l-16 6-20-6-16 6z" fill="#e8dcbc" stroke="#6b4b2d" stroke-width="2"/><path d="M22 8v48M42 14v48" stroke="#6b4b2d" stroke-width="1.5" opacity=".6"/><path d="M12 40q10-14 20-6t18-12" stroke="#a3170e" stroke-width="2.5" fill="none" stroke-dasharray="4 3"/><path d="M46 20l4 4m0-4l-4 4" stroke="#a3170e" stroke-width="2.5"/>'},
+const MISSION_N=4,MISSION_R=170,MISSION_MODELS=['gemini-3.5-flash-lite','gemini-3.1-flash-lite','gemini-3.6-flash'];
+const MISSIONS=[
+ {k:'boulangerie',name:'une boulangerie',osm:['shop','bakery|pastry'],what:'a bakery or pastry shop (boulangerie, pâtisserie, panadería, bakery…)'},
+ {k:'pharmacie',name:'une pharmacie',osm:['amenity','pharmacy'],what:'a pharmacy or drugstore (green cross, farmacia, apotheke, drugstore…)'},
+ {k:'cafe',name:'un café ou un bar',osm:['amenity','cafe|bar|pub'],what:'a café, coffee shop or bar with its sign or terrace'},
+ {k:'restaurant',name:'un restaurant',osm:['amenity','restaurant|fast_food'],what:'a restaurant (sign, menu, terrace, noren curtains…)'},
+ {k:'banque',name:'une banque ou un distributeur',osm:['amenity','bank|atm'],what:'a bank branch or an ATM / cash machine'},
+ {k:'hotel',name:'un hôtel',osm:['tourism','hotel|hostel'],what:'a hotel entrance or hotel sign'},
+ {k:'epicerie',name:'une épicerie ou un supermarché',osm:['shop','supermarket|convenience|greengrocer'],what:'a grocery, convenience store or supermarket'},
+ {k:'bus',name:'un arrêt de bus',osm:['highway','bus_stop'],what:'a bus stop or tram stop (shelter, pole or sign)'},
+ {k:'station',name:'une station-service',osm:['amenity','fuel'],what:'a gas / petrol station (pumps or fuel brand canopy)'},
+ {k:'eglise',name:'une église ou un lieu de culte',osm:['amenity','place_of_worship'],what:'a church, temple, shrine, mosque or other place of worship (not the famous monument itself)'},
 ];
+const OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
 function huntFound(){S.huntFound=S.huntFound||[];return S.huntFound;}
-// Nombre d'indices visibles : le premier est donné au départ, chaque objet trouvé ou indice acheté ajoute le suivant
+const huntMissions=()=>(S.spawn?.clues||[]).slice(0,MISSION_N);
+const missionsDone=()=>huntFound().filter(i=>i>=100&&i<200).map(i=>i-100);
+const huntScore=()=>missionsDone().length;
+// Récompenses : missions réussies + indices achetés. La 1re est la photo du monument.
+const huntRewards=()=>missionsDone().length+(S.asked||0);
+const huntPhotoOn=()=>!huntActive()||huntRewards()>=1;
+// Nombre d'indices visibles : le premier est donné au départ, puis une récompense = l'indice suivant
 function hintCount(){
- if(huntActive())return Math.min(MON.HINTS.length,1+huntScore()+(S.asked||0));
+ if(huntActive())return Math.min(MON.HINTS.length,1+Math.max(0,huntRewards()-1));
  return MON.hintsUnlocked(hintEl(),S.asked);
 }
-// Points d'indices : un par quart de cercle, à 250–800 m du départ, jamais à moins de 200 m du monument
-async function prepareHuntClues(spawn,m){
- if(Array.isArray(spawn.clues)&&spawn.clues.length)return spawn.clues;
- const src=google.maps.StreetViewSource,base=Math.random()*360,clues=[];
- for(let q=0;q<HUNT_N;q++){
-  for(let t=0;t<6;t++){
-   const target=MON.destination(spawn,base+q*90+(Math.random()*60-30),250+Math.random()*550);
-   try{
-    const {data}=await S.sv.getPanorama({location:target,radius:120,sources:[src.OUTDOOR||src.GOOGLE],preference:google.maps.StreetViewPreference.NEAREST});
-    const loc=data?.location;if(!loc?.pano||!(data.links&&data.links.length))continue;
-    const pos={pano:loc.pano,lat:+loc.latLng.lat().toFixed(6),lng:+loc.latLng.lng().toFixed(6),k:q};
-    if(MON.distance(pos,m)<200||MON.distance(pos,spawn)<150||clues.some(c=>MON.distance(c,pos)<200))continue;
-    clues.push(pos);break;
-   }catch(e){if(!String((e&&(e.code||e.status))||e).includes('ZERO_RESULTS'))throw e;}
-  }
+async function overpass(q){
+ let last;
+ for(const url of OVERPASS){
+  try{
+   const res=await fetch(url,{method:'POST',body:new URLSearchParams({data:q}),signal:AbortSignal.timeout?AbortSignal.timeout(20000):undefined});
+   if(!res.ok)throw new Error('Overpass '+res.status);
+   return await res.json();
+  }catch(e){last=e;}
  }
- if(clues.length<2)throw Error('Pas assez de rues autour du départ pour cacher les indices. Relance la partie.');
+ throw last||new Error('Overpass');
+}
+// Missions de la manche : de vrais lieux à 120–1000 m du départ, un par type, 4 types différents
+async function prepareHuntClues(spawn,m){
+ if(Array.isArray(spawn.clues)&&spawn.clues.length&&spawn.clues.every(c=>c.z!=null))return spawn.clues;
+ const R=1000,a=`(around:${R},${spawn.lat.toFixed(5)},${spawn.lng.toFixed(5)})`;
+ const q='[out:json][timeout:25];'+MISSIONS.map(x=>`nwr${a}[${x.osm[0]}~"^(${x.osm[1]})$"];out center 40;`).join('');
+ let places=[];
+ try{
+  const data=await overpass(q);
+  places=(data.elements||[]).map(e=>{
+   const lat=e.lat??e.center?.lat,lng=e.lon??e.center?.lon,t=e.tags||{};
+   const k=MISSIONS.findIndex(x=>new RegExp('^('+x.osm[1]+')$').test(t[x.osm[0]]||''));
+   return {lat,lng,k};
+  }).filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&p.k>=0);
+ }catch(e){console.warn('Overpass indisponible : missions sans cercle',e);}
+ const types=MISSIONS.map((_,k)=>places.filter(p=>p.k===k&&MON.distance(p,spawn)>=120&&MON.distance(p,spawn)<=R&&MON.distance(p,m)>=90)).map((list,k)=>({k,list}));
+ const shuffled=a=>a.map(x=>[Math.random(),x]).sort((p,q)=>p[0]-q[0]).map(x=>x[1]);
+ const clues=[];
+ for(const {k,list} of shuffled(types.filter(t=>t.list.length))){
+  if(clues.length>=MISSION_N)break;
+  const p=list[Math.floor(Math.random()*list.length)];
+  clues.push({pano:'',lat:+p.lat.toFixed(6),lng:+p.lng.toFixed(6),k,z:1});
+ }
+ // Pas assez de lieux connus : on complète avec des missions sans cercle
+ for(const k of shuffled(MISSIONS.map((_,k)=>k).filter(k=>k!==7&&k!==8))){
+  if(clues.length>=MISSION_N)break;
+  if(!clues.some(c=>c.k===k))clues.push({pano:'',lat:spawn.lat,lng:spawn.lng,k,z:0});
+ }
  spawn.clues=clues;return clues;
 }
-function huntInfo(){
- if(!huntActive()||!S.startAt||S.over||!S.spawn?.clues||!S.pano)return null;
- const pos=panoPos();if(!pos)return null;
- const heading=S.pano.getPov().heading||0,found=huntFound();
- let best=null;
- S.spawn.clues.forEach((c,i)=>{if(found.includes(i))return;const d=MON.distance(pos,c);if(!best||d<best.d)best={i,c,d};});
- if(!best)return null;
- best.delta=best.d<4?0:(MON.bearing(pos,best.c)-heading+540)%360-180;
- best.half=Math.max(10,Math.min(60,MON.zoomToFov(S.pano.getZoom())/2));
- return best;
-}
-function updateHunt(){
- const info=huntInfo(),mk=$('#hunt-clue'),sig=$('#hunt-signal');
- updateHuntMap();
- if(!info){mk.hidden=true;sig.hidden=true;return;}
- const visible=info.d<=HUNT_SEE_M&&(info.d<4||Math.abs(info.delta)<=info.half);
- sig.hidden=info.d>HUNT_NEAR_M||visible;
- sig.textContent=info.d<HUNT_SEE_M?'🔎 Un indice est tout près : tourne-toi':'🔎 Un indice traîne dans le coin…';
- mk.hidden=!visible;
- if(!visible){S.huntSeen=null;return;}
- const kind=HUNT_KINDS[(info.c.k??info.i)%HUNT_KINDS.length];
- if(mk.dataset.i!==String(info.i)){mk.dataset.i=String(info.i);mk.querySelector('svg').innerHTML=kind.svg;mk.querySelector('span').textContent='Ramasser '+kind.name;}
- mk.style.left=(50+Math.max(-42,Math.min(42,info.delta/info.half*42)))+'%';
- const scale=Math.max(.6,Math.min(1.3,22/Math.max(info.d,8)+.5));mk.style.setProperty('--s',scale.toFixed(2));
- if(S.huntSeen!==info.i){S.huntSeen=info.i;sfx('bell');}
-}
-function pickHuntClue(){
- const info=huntInfo();if(!info||info.d>HUNT_SEE_M)return;
- const found=huntFound();if(found.includes(info.i))return;
- found.push(info.i);
- const kind=HUNT_KINDS[(info.c.k??info.i)%HUNT_KINDS.length];
- sfx('found');
- const n=hintCount(),h=MON.HINTS[n-1];
- const what=!h?'':h.type==='text'?'« '+mText(S.m,'hints')[h.i]+' »':h.type==='distance'?'la distance jusqu’au monument':h.type==='compass'?'la direction du monument sur la boussole':'la zone du monument sur ta carte';
- $('#hunt-pop-title').textContent='Tu as trouvé '+kind.name+' !';
- $('#hunt-pop-text').textContent=what?'Nouvel indice : '+what:'Tous les indices sont déjà débloqués.';
- $('#hunt-pop-count').textContent=huntClues().length+' / '+S.spawn.clues.length+' indices trouvés';
- const pop=$('#hunt-pop');pop.hidden=false;pop.classList.remove('show');void pop.offsetWidth;pop.classList.add('show');
- clearTimeout(S.huntPopT);S.huntPopT=setTimeout(()=>{pop.hidden=true;},6500);
- renderHints();updateHunt();saveAll();if(S.duel)sendState(true);
-}
-function updateHuntMap(){
- const on=huntActive()&&!!S.map&&!!S.spawn?.clues&&!S.over&&!!S.startAt;
- S.huntCircles=S.huntCircles||[];
- if(!on){S.huntCircles.forEach(c=>c&&c.setMap(null));S.huntCircles=[];return;}
- const found=huntFound();
- S.spawn.clues.forEach((c,i)=>{
-  const done=found.includes(i);
-  if(S.huntCircles[i]&&S.huntCircles[i].__done===done)return;
-  if(S.huntCircles[i])S.huntCircles[i].setMap(null);
-  // Cercle décalé autour de l'indice : on sait où chercher, pas exactement où il est
-  const rnd=seeded('h'+c.pano),center=done?c:MON.destination(c,rnd()*360,rnd()*45);
-  S.huntCircles[i]=new google.maps.Circle({map:S.map,center,radius:done?18:70,strokeColor:done?'#3ecf6e':'#ffc43d',strokeWeight:2,strokeOpacity:.95,fillColor:done?'#3ecf6e':'#ffc43d',fillOpacity:done?.35:.12,clickable:false});
-  S.huntCircles[i].__done=done;
- });
-}
-function huntResultLine(){
- if(!huntActive()||!S.spawn?.clues)return '';
- return `<p class="hunt-res">🔎 ${huntClues().length} / ${S.spawn.clues.length} indices trouvés dans la rue · 📸 ${missionsDone().length} / ${MISSION_N} missions photo${S.req?` · ${S.req} acheté(s)`:''}</p>`;
-}
-// ---------------------------------------------------------------------
-//  Missions photo (Chasse aux indices) : « Photographie une boulangerie ».
-//  Gemini, avec la clé déjà enregistrée dans SuperSpot, juge la photo.
-//  Codage dans S.huntFound : 0–99 objets trouvés, 100+i mission réussie, 200+i mission passée.
-// ---------------------------------------------------------------------
-const MISSIONS=[
- {k:'boulangerie',name:'une boulangerie',what:'a bakery or pastry shop (boulangerie, pâtisserie, panadería, bakery…)'},
- {k:'pharmacie',name:'une pharmacie',what:'a pharmacy or drugstore (green cross, farmacia, apotheke, drugstore…)'},
- {k:'cafe',name:'un café ou un bar',what:'a café, coffee shop or bar with its sign or terrace'},
- {k:'restaurant',name:'un restaurant',what:'a restaurant (sign, menu, terrace, noren curtains…)'},
- {k:'banque',name:'une banque ou un distributeur',what:'a bank branch or an ATM / cash machine'},
- {k:'hotel',name:'un hôtel',what:'a hotel entrance or hotel sign'},
- {k:'epicerie',name:'une épicerie ou un supermarché',what:'a grocery, convenience store or supermarket'},
- {k:'bus',name:'un arrêt de bus ou de tram',what:'a bus stop or tram stop (shelter, pole or sign)'},
- {k:'station',name:'une station-service',what:'a gas / petrol station (pumps or fuel brand canopy)'},
- {k:'eglise',name:'une église ou un lieu de culte',what:'a church, temple, shrine, mosque or other place of worship (not the famous monument itself)'},
-];
-const MISSION_N=2,MISSION_MODELS=['gemini-3.5-flash-lite','gemini-3.1-flash-lite','gemini-3.6-flash'];
-const huntClues=()=>huntFound().filter(i=>i<100);
-const missionsDone=()=>huntFound().filter(i=>i>=100&&i<200).map(i=>i-100);
-const huntScore=()=>huntClues().length+missionsDone().length;
-function missionOrder(){const r=seeded('mi'+(S.m?.id||'')+(S.spawn?.pano||''));return MISSIONS.map((m,i)=>[r(),i]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);}
 function currentMission(){
- if(!huntActive()||missionsDone().length>=MISSION_N)return null;
- const f=huntFound(),i=missionOrder().find(i=>!f.includes(100+i)&&!f.includes(200+i));
- return i==null?null:{i,...MISSIONS[i]};
+ if(!huntActive())return null;
+ const f=huntFound(),list=huntMissions();
+ let j=list.findIndex((_,j)=>!f.includes(100+j)&&!f.includes(200+j));
+ if(j<0&&list.some((_,j)=>f.includes(200+j))){S.huntFound=f.filter(i=>i<200);j=list.findIndex((_,j)=>!S.huntFound.includes(100+j));}
+ if(j<0)return null;
+ const c=list[j];return {j,c,...MISSIONS[c.k%MISSIONS.length]};
 }
 function geminiKey(){return localStorage.getItem('superspot.geminiKey')||S.key;}
 function renderMission(){
  const el=$('#hunt-mission');if(!el)return;
  const m=currentMission(),on=huntActive()&&!!S.startAt&&!S.over;
  el.hidden=!on;if(!on)return;
- const done=missionsDone().length;
+ const done=missionsDone().length,total=huntMissions().length;
  el.classList.toggle('busy',!!S.missionBusy);
- $('#hunt-mission-text').innerHTML=m?`📸 <b>Mission ${done+1}/${MISSION_N}</b> : photographie <b>${esc(m.name)}</b> pour gagner un indice.`:`📸 Missions réussies : ${done}/${MISSION_N}`;
- $('#hunt-mission-skip').hidden=!m||!!S.missionBusy;
+ $('#hunt-mission-text').innerHTML=m?`📸 <b>Mission ${done+1}/${total}</b> : photographie <b>${esc(m.name)}</b>.`+(m.c.z?' Il y en a dans le <b>cercle doré</b> de ta carte.':' Cherche dans les rues autour de toi.')+(done+(S.asked||0)?'':' Réussis-la pour gagner la photo du monument.'):`📸 Missions réussies : ${done}/${total}`;
+ $('#hunt-mission-skip').hidden=!m||!!S.missionBusy||total-done<2;
 }
-function skipMission(){const m=currentMission();if(!m||S.missionBusy)return;huntFound().push(200+m.i);renderMission();saveAll();sfx('page');}
+function skipMission(){const m=currentMission();if(!m||S.missionBusy)return;huntFound().push(200+m.j);renderMission();updateHuntMap();saveAll();sfx('page');}
+function updateHunt(){updateHuntMap();}
+// Un seul grand cercle : celui de la mission en cours, décalé pour ne pas donner l'adresse exacte
+function updateHuntMap(){
+ const m=huntActive()&&!!S.map&&!S.over&&!!S.startAt?currentMission():null;
+ const key=m&&m.c.z?m.j+':'+m.c.lat:'';
+ if(S.huntCircleKey===key)return;
+ S.huntCircleKey=key;
+ if(S.huntCircle){S.huntCircle.setMap(null);S.huntCircle=null;}
+ if(!key)return;
+ const rnd=seeded('mz'+m.c.lat+m.c.lng),center=MON.destination(m.c,rnd()*360,rnd()*MISSION_R*.65);
+ S.huntCircle=new google.maps.Circle({map:S.map,center,radius:MISSION_R,strokeColor:'#ffc43d',strokeWeight:2,strokeOpacity:.95,fillColor:'#ffc43d',fillOpacity:.12,clickable:false});
+}
+function huntResultLine(){
+ if(!huntActive()||!S.spawn?.clues)return '';
+ return `<p class="hunt-res">📸 ${missionsDone().length} / ${huntMissions().length} missions photo réussies${S.req?` · ${S.req} indice(s) acheté(s)`:''}</p>`;
+}
+// Photo du monument (Wikipédia, sinon la vue Street View) : première récompense de la chasse
+function huntPhotoSrc(){
+ if(!S.m)return Promise.resolve('');
+ const id=S.m.id;
+ if(S.huntPhoto?.id===id)return S.huntPhoto.p;
+ const p=wikiPhoto(S.m).then(src=>src||(S.pic?staticUrl(S.pic):'')).catch(()=>S.pic?staticUrl(S.pic):'');
+ S.huntPhoto={id,p};return p;
+}
+function rewardText(){
+ const r=huntRewards();
+ if(r===1)return 'la photo du monument (dans ta liste d’indices)';
+ const h=MON.HINTS[hintCount()-1];
+ if(!h||r>MON.HINTS.length)return '';
+ return h.type==='text'?'« '+mText(S.m,'hints')[h.i]+' »':h.type==='distance'?'la distance jusqu’au monument':h.type==='compass'?'la direction du monument sur la boussole':'la zone du monument sur ta carte';
+}
 async function shotBase64(shot){
  const res=await fetch(staticUrl(shot),{referrerPolicy:'no-referrer-when-downgrade'});
  if(!res.ok)throw new Error('image '+res.status);
@@ -1148,19 +1137,18 @@ async function tryMission(shot){
  const round=S.m?.id;
  try{
   const ok=await askGemini(await shotBase64(shot),m);
-  if(S.over||S.m?.id!==round||currentMission()?.i!==m.i)return true;
+  if(S.over||S.m?.id!==round||currentMission()?.j!==m.j)return true;
+  $('#toast').classList.remove('on');
   if(ok.ok){
-   huntFound().push(100+m.i);sfx('found');
-   const n=hintCount(),h=MON.HINTS[n-1];
-   const what=!h?'':h.type==='text'?'« '+mText(S.m,'hints')[h.i]+' »':h.type==='distance'?'la distance jusqu’au monument':h.type==='compass'?'la direction du monument sur la boussole':'la zone du monument sur ta carte';
+   huntFound().push(100+m.j);sfx('found');
+   const what=rewardText();
    $('#hunt-pop-title').textContent='Mission réussie : '+m.name+' !';
-   $('#hunt-pop-text').textContent=(ok.seen?'Gemini a vu : '+ok.seen+'. ':'')+(what?'Nouvel indice : '+what:'Tous les indices sont déjà débloqués.');
-   $('#hunt-pop-count').textContent=missionsDone().length+' / '+MISSION_N+' missions photo';
+   $('#hunt-pop-text').textContent=(ok.seen?'Gemini a vu : '+ok.seen+'. ':'')+(what?'Tu gagnes '+what+'.':'Tous les indices sont déjà débloqués.');
+   $('#hunt-pop-count').textContent=missionsDone().length+' / '+huntMissions().length+' missions photo';
    const pop=$('#hunt-pop');pop.hidden=false;pop.classList.remove('show');void pop.offsetWidth;pop.classList.add('show');
    clearTimeout(S.huntPopT);S.huntPopT=setTimeout(()=>{pop.hidden=true;},6500);
-   $('#toast').classList.remove('on');
-   renderHints();saveAll();if(S.duel)sendState(true);
-  }else toast('Pas validé'+(ok.seen?' : Gemini voit « '+ok.seen+' »':'')+'. Cherche '+m.name+' bien visible.',4200);
+   renderHints();updateHuntMap();saveAll();if(S.duel)sendState(true);
+  }else toast('Pas validé'+(ok.seen?' : Gemini voit « '+ok.seen+' »':'')+'. Cadre bien '+m.name+'.',4200);
  }catch(e){
   console.warn('Mission photo',e);
   toast(e.status===400||e.status===403?'Gemini refuse la clé : enregistre ta clé Gemini dans SuperSpot (Paramètres).':e.status===429?'Quota Gemini atteint, réessaie plus tard.':'Gemini n’a pas pu juger la photo, réessaie.',4200);
@@ -1172,7 +1160,6 @@ function initCase(){
  $('#btn-case-solo').onclick=()=>{if(checkIdentity())startSolo($('#solo-diff').value,true);};
  $('#btn-hunt-solo').onclick=()=>{if(checkIdentity())startSolo($('#solo-diff').value,false,true);};
  $('#btn-hunt-duel').onclick=()=>{if(checkIdentity())createRoom(false,true);};
- $('#hunt-clue').onclick=pickHuntClue;
  $('#hunt-mission-skip').onclick=skipMission;
  $('#btn-case-duel').onclick=()=>{if(checkIdentity())createRoom(true);};
  $('#case-files').onclick=e=>{const b=e.target.closest('[data-proof]');if(b&&!b.disabled)selectCaseProof(+b.dataset.proof);};
@@ -1259,6 +1246,12 @@ function initHome() {
   $('#btn-quit').addEventListener('click', quitGame);
   $('#btn-intro-quit').addEventListener('click', quitGame);
   $('#hints h3').addEventListener('click', () => $('#hints').classList.toggle('collapsed'));
+  $('#hint-photo-btn').addEventListener('click', () => {
+    const img = $('#hint-photo');
+    if (!img.getAttribute('src') || $('#mon-photo-preview').open) return;
+    $('#mon-photo-title').textContent = img.alt; $('#mon-photo-large').alt = img.alt; $('#mon-photo-large').src = img.src;
+    $('#mon-photo-preview').showModal();
+  });
   if (matchMedia('(max-width: 720px)').matches) $('#hints').classList.add('collapsed');
   bindMinimap();
   $('#btn-next').addEventListener('click', onNext);
@@ -1464,7 +1457,7 @@ async function findMonumentView(m) {
 //  Manche (commune au solo et au duel)
 // ---------------------------------------------------------------------
 async function openRound({ m, spawn, pic = null, path = null, startAt, asked = 0, req = 0, found = null, view = null, tag = '', caseData=null, huntFound=null }) {
-  S.huntFound=Array.isArray(huntFound)?huntFound.filter(Number.isInteger):[]; if(S.huntCircles){S.huntCircles.forEach(c=>c&&c.setMap(null));S.huntCircles=[];}
+  S.huntFound=Array.isArray(huntFound)?huntFound.filter(Number.isInteger):[]; if(S.huntCircle){S.huntCircle.setMap(null);S.huntCircle=null;} S.huntCircleKey='';
   S.caseData=Object.assign(newCase(),caseData||{}); $('#case-photo').removeAttribute('src'); delete $('#case-photo').dataset.case; $('#case-message').textContent=''; $('#case-choices').dataset.key='';$('#case-stamp').className='case-stamp'; $('#case-proof-title').textContent='Sélectionne une preuve'; $('#case-proof-text').textContent=''; $('#case-decoded').textContent=''; $('#case-decode').hidden=true;
   $('#lot-feedback').hidden = true;
   S.m = m; S.spawn = spawn; S.pic = pic; S.path = path || [[spawn.lat, spawn.lng]]; S.startAt = startAt; S.asked = asked; S.req = req; S.found = found; S.over = false;
@@ -1519,12 +1512,13 @@ function showIntro(first) {
   $('#intro-name').textContent = mText(m, 'name');
   $('#intro-city').textContent = mText(m, 'city');
   $('#intro-story').textContent = mText(m, 'story');
-  $('#intro-hint').textContent = mText(m, 'hints')[0] + (huntActive() ? ' — Aucun autre indice ne tombera tout seul : ils sont cachés dans les rues autour de toi. Cherche les cercles dorés sur ta carte et ramasse ce que tu y trouves. Tu peux aussi réussir des missions photo (une boulangerie, une pharmacie…) : Gemini vérifie ta photo.' : '');
+  $('#intro-hint').textContent = mText(m, 'hints')[0] + (huntActive() ? ' — Aucun autre indice ne tombera tout seul. Réussis des missions photo (une pharmacie, une boulangerie… dans le cercle doré de ta carte) : Gemini vérifie ta photo. La première mission réussie te donne la photo du monument, les suivantes les indices.' : '');
   const img = $('#intro-photo'), credit = $('#intro-credit');
   img.hidden = true;
   credit.hidden = true;
   img.alt = mText(m, 'name');
   const shownFor = m.id;
+  if (!huntPhotoOn()) { $('#intro').hidden = false; renderIntroWait(); return; }
   wikiPhoto(m).then((src) => {
     if (!S.m || S.m.id !== shownFor || caseActive()) return;
     if (src) { img.src = src; img.hidden = false; credit.hidden = false; }
@@ -1583,8 +1577,8 @@ function tickRound() {
   if (n !== S.shownHints) { if (S.shownHints && n > S.shownHints && !huntActive()) toast('Nouvel indice !'); renderHints(); }
   if (huntActive()) {
     updateHunt();
-    const left = MON.HINTS.length - n, total = S.spawn?.clues?.length || HUNT_N;
-    $('#hint-next').textContent = left <= 0 ? tr('Tous les indices sont débloqués.') : `🔎 ${huntClues().length}/${total} indices trouvés · cherche les cercles dorés de ta carte`;
+    const left = MON.HINTS.length - n, total = huntMissions().length;
+    $('#hint-next').textContent = left <= 0 ? tr('Tous les indices sont débloqués.') : `📸 ${missionsDone().length}/${total} missions réussies · une mission réussie = un indice`;
     $('#btn-hint').hidden = left <= 0;
     if (el >= MON.ROUND_MS) roundTimeout();
     return;
@@ -1606,6 +1600,12 @@ function renderHints() {
     if (h.type === 'compass') return `<li class="live">${esc(tr('La flèche rouge de la boussole montre la direction du monument.'))}</li>`;
     return `<li class="live">${esc(tr('Le monument est dans le cercle rouge de la carte.'))}</li>`;
   });
+  const photoOn = huntActive() && huntPhotoOn();
+  $('#hint-photo-wrap').hidden = !photoOn;
+  if (photoOn) {
+    const id = S.m.id, img = $('#hint-photo'); img.alt = mText(S.m, 'name');
+    huntPhotoSrc().then((src) => { if (src && S.m?.id === id && img.getAttribute('src') !== src) img.src = src; });
+  }
   $('#hint-list').innerHTML = items.join('');
   const compass = n > MON.HINTS.findIndex((h) => h.type === 'compass');
   $('#compass-target').hidden = !compass;
@@ -1701,7 +1701,7 @@ function roundTimeout() {
   if (S.over) return;
   if (S.duel) { S.duel.timeout[S.duel.round] = true; endDuelRound(); } else soloEnd(null);
 }
-function stopRound() { $('#hunt-mission').hidden=true;$('#hunt-clue').hidden=true;$('#hunt-signal').hidden=true;$('#hunt-pop').hidden=true; ambient(null); if(S.witnessZone){S.witnessZone.setMap(null);S.witnessZone=null;} if($('#case-street-dialog').open)$('#case-street-dialog').close(); if($('#case-dialog').open)$('#case-dialog').close(); S.over = true; clearInterval(S.tick); $('#intro').hidden = true; }
+function stopRound() { $('#hunt-mission').hidden=true;$('#hunt-pop').hidden=true; ambient(null); if(S.witnessZone){S.witnessZone.setMap(null);S.witnessZone=null;} if($('#case-street-dialog').open)$('#case-street-dialog').close(); if($('#case-dialog').open)$('#case-dialog').close(); S.over = true; clearInterval(S.tick); $('#intro').hidden = true; }
 function quitGame() {
   if (S.duel) {
     // Adversaire parti ou injoignable : on sort tout de suite, sans question.
@@ -1782,7 +1782,7 @@ async function startSolo(diff, investigation=false, hunt=false) {
     const m = byId(id);
     const [spawn, pic] = await Promise.all([findSpawn(m, diff), findMonumentView(m)]);
     if(investigation)await prepareCaseWitness(spawn,m);
-    if(hunt){loading(true,'On cache les indices dans le quartier…');await prepareHuntClues(spawn,m);}
+    if(hunt){loading(true,'On repère les commerces du quartier…');await prepareHuntClues(spawn,m);}
     await openRound({ m, spawn, pic, startAt: 0, tag: tr('Solo') });
     saveAll();
   } catch (e) { homeError(e.message || String(e)); }
@@ -2009,7 +2009,7 @@ function guestSync(m) {
   const d = S.duel;
   if (m.cfg) d.cfg = { investigation:!!m.cfg.investigation, hunt:!!m.cfg.hunt, rounds: [1, 3, 5].includes(+m.cfg.rounds) ? +m.cfg.rounds : 3, diff: m.cfg.diff in { easy: 1, normal: 1, hard: 1 } ? m.cfg.diff : 'normal' };
   if (Array.isArray(m.rounds)) {
-    const rounds = m.rounds.map((x) => (x && byId(x.m) && Array.isArray(x.s) ? { m: x.m, spawn: { pano: String(x.s[0]), lat: +x.s[1], lng: +x.s[2], h: +x.s[3] || 0, witness:x.s[4]&&Number.isFinite(x.s[4].lat)&&Number.isFinite(x.s[4].lng)?x.s[4]:null, clues:Array.isArray(x.s[5])?x.s[5].filter(c=>c&&Number.isFinite(c.lat)&&Number.isFinite(c.lng)).slice(0,6).map(c=>({pano:String(c.pano||''),lat:+c.lat,lng:+c.lng,k:+c.k||0})):null }, pic: Array.isArray(x.v) ? { pano: String(x.v[0]), h: +x.v[1] || 0, p: +x.v[2] || 0, fov: +x.v[3] || 60 } : null } : null));
+    const rounds = m.rounds.map((x) => (x && byId(x.m) && Array.isArray(x.s) ? { m: x.m, spawn: { pano: String(x.s[0]), lat: +x.s[1], lng: +x.s[2], h: +x.s[3] || 0, witness:x.s[4]&&Number.isFinite(x.s[4].lat)&&Number.isFinite(x.s[4].lng)?x.s[4]:null, clues:Array.isArray(x.s[5])?x.s[5].filter(c=>c&&Number.isFinite(c.lat)&&Number.isFinite(c.lng)).slice(0,6).map(c=>({pano:String(c.pano||''),lat:+c.lat,lng:+c.lng,k:+c.k||0,z:c.z?1:0})):null }, pic: Array.isArray(x.v) ? { pano: String(x.v[0]), h: +x.v[1] || 0, p: +x.v[2] || 0, fov: +x.v[3] || 60 } : null } : null));
     if (rounds.every(Boolean) && rounds.length >= d.rounds.length) d.rounds = rounds;
   }
   const r = m.r | 0;
@@ -2175,7 +2175,7 @@ function renderOpp() {
   if (!d || !d.round) return;
   const r = d.round;
   const away = d.opp.left || Date.now() - d.opp.seen > 20000;
-  const st = d.opp.found[r] ? tr('a trouvé !') : away ? tr('déconnecté…') : d.cfg.investigation ? ((d.opp.investigationProgress?.stage||0)+'/3 déductions · '+(d.opp.investigationProgress?.proofs||0)+'/4 preuves') : d.cfg.hunt ? ('🔎 '+(d.opp.hunt||0)+'/'+((S.spawn?.clues?.length||HUNT_N)+MISSION_N)+' indices') : tr('cherche…');
+  const st = d.opp.found[r] ? tr('a trouvé !') : away ? tr('déconnecté…') : d.cfg.investigation ? ((d.opp.investigationProgress?.stage||0)+'/3 déductions · '+(d.opp.investigationProgress?.proofs||0)+'/4 preuves') : d.cfg.hunt ? ('📸 '+(d.opp.hunt||0)+'/'+(S.spawn?.clues?.length||MISSION_N)+' missions') : tr('cherche…');
   const sc = duelScores();
   $('#hud-opp').innerHTML = `<i class="dot${away ? ' off' : ''}"></i>${esc(d.opp.name || tr('Adversaire'))} <small>${esc(st)}</small> <b>${sc.my}–${sc.opp}</b>`;
 }
