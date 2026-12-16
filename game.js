@@ -1117,6 +1117,7 @@ function soloHintNext(ms,asked){const n=soloHintUnlocked(ms,asked);return n===6?
 const classicSoloPoints=()=>Math.max(0,2000-250*(S.req||0));
 function renderHuntControls(){
  const classic=classicSoloHints(),on=huntActive()||classic;
+ $('#hint-next').hidden=classic;
  $('#hunt-points').hidden=!on;$('#hunt-cooldown').hidden=!on;$('#hunt-score-panel').hidden=!on;
  const slot=$(on?'#hunt-buy-slot':'#classic-hint-slot'),hintBtn=$('#btn-hint');if(hintBtn.parentElement!==slot)slot.append(hintBtn);
  $('#hud-right').hidden=!on&&!S.duel;
@@ -1874,7 +1875,7 @@ function tickRound() {
     return;
   }
   const next = classicSoloHints()?soloHintNext(hel,S.asked):MON.nextHintIn(hel, S.asked);
-  $('#hint-next').textContent = next == null ? tr('Tous les indices sont débloqués.') : `${tr('Prochain indice dans')} ${MON.fmtClock(next * hintScale() + 999)}`;
+  $('#hint-next').textContent = classicSoloHints() ? '' : next == null ? tr('Tous les indices sont débloqués.') : `${tr('Prochain indice dans')} ${MON.fmtClock(next * hintScale() + 999)}`;
   $('#btn-hint').hidden = next == null;
   if (!unlimitedTime()&&(caseActive() ? hel * CASE_HINT_SCALE : el) >= MON.ROUND_MS) roundTimeout();
 }
