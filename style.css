@@ -1062,3 +1062,21 @@ button.mon-detail-thumb:focus-visible { outline:2px solid var(--gold); outline-o
 }
 @media(max-width:480px){#scr-home .home-extras>.m-key{padding:10px 12px}#scr-home .key-controls{flex-wrap:wrap}#scr-home .key-controls input{flex-basis:100%}#scr-home .key-controls button{width:100%}}
 @media(prefers-reduced-motion:reduce){#scr-home .home-extras>.m-key,#scr-home .home-extras>.m-dex,#scr-home .home-extras button,#scr-home .m-key summary::after,#scr-home .m-key summary .symbol,#scr-home #discoveries .recent-thumb{animation:none;transition:none}}
+
+/* v49 — clé API dans les paramètres, même panneau et mêmes interactions */
+#settings .settings-api{padding-block:14px}
+#settings .settings-api .m-key{box-sizing:border-box;width:100%;margin:0;padding:10px 12px;background:linear-gradient(145deg,#222326,#151619 70%);border:1px solid #ffc43d30;border-radius:12px;box-shadow:inset 0 1px #ffffff08,0 6px 18px #0003;transition:border-color .22s ease,box-shadow .22s ease}
+#settings .m-key summary{gap:7px;min-height:22px;flex-wrap:wrap;font-size:.88rem;transition:color .18s ease}
+#settings .m-key summary::after,#settings .m-key summary .symbol{transition:transform .24s ease}
+#settings .m-key .key-content{padding-top:10px;border-top:1px solid #ffffff12;margin-top:10px}
+#settings .m-key .key-content p{margin:0 0 12px;font-size:.85rem;line-height:1.5}
+#settings .key-controls{display:flex;align-items:center;gap:8px}
+#settings .key-controls input{flex:1;min-width:0;width:auto;margin:0}
+#settings .key-controls button{flex:none;color:var(--gold);transition:transform .18s ease,border-color .2s ease,box-shadow .2s ease}
+#settings .m-key[open]{border-color:#ffc43d65}
+#settings .m-key summary:focus-visible,#settings .key-controls button:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){#settings .m-key:hover{border-color:#ffc43d85;box-shadow:0 6px 18px #0005,0 0 14px #ffc43d0d}#settings .m-key summary:hover .symbol{transform:rotate(-12deg)}#settings .key-controls button:hover{transform:translateY(-2px);border-color:var(--gold)}#settings .key-controls button:active{transform:scale(.985)}}
+@media(prefers-reduced-motion:no-preference){#settings .m-key[open] .key-content{animation:key-expand-in .25s ease-out both}
+@supports (interpolate-size:allow-keywords) and selector(details::details-content){#settings .m-key{interpolate-size:allow-keywords}#settings .m-key::details-content{block-size:0;overflow:clip;transition:block-size .28s ease,content-visibility .28s allow-discrete}#settings .m-key[open]::details-content{block-size:auto}}}
+@media(max-width:420px){#settings .key-controls{flex-wrap:wrap}#settings .key-controls input{flex-basis:100%}#settings .key-controls button{width:100%}}
+@media(prefers-reduced-motion:reduce){#settings .m-key,#settings .m-key summary::after,#settings .m-key summary .symbol,#settings .key-controls button{transition:none;animation:none}}
