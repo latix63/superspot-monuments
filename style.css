@@ -1139,3 +1139,6 @@ button.mon-detail-thumb:focus-visible { outline:2px solid var(--gold); outline-o
 .hud-top>.hud-right{grid-column:3;grid-row:1}
 #scr-game.hunt-hud .hints:not(.collapsed){top:auto;bottom:55px;left:auto;right:12px;max-width:36vw;max-height:30dvh}
 }
+
+/* v58 — alignement dynamique des bords inférieurs sur ordinateur */
+@media(min-width:721px){.hud-left>#hunt-mission{margin-top:var(--hunt-align-gap,20px)}}
