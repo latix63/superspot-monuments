@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="style.css?v=56">
+  <link rel="stylesheet" href="style.css?v=57">
 </head>
 <body data-screen="scr-home">
 
@@ -160,21 +160,21 @@
       <div><b id="hud-name" translate="no"></b><span id="hud-city" translate="no"></span></div>
       <button class="m-btn small" id="btn-story" type="button">Histoire</button>
     </div><div id="hint-photo-wrap" hidden><button type="button" id="hint-photo-btn" title="Agrandir la photo" aria-label="Agrandir la photo du monument"><img id="hint-photo" alt="" referrerpolicy="no-referrer"><span class="target-preview-zoom" aria-hidden="true">⤢</span></button></div><div class="hunt-mission" id="hunt-mission" hidden><button class="hunt-panel-toggle" id="hunt-panel-toggle" type="button" aria-expanded="false" aria-controls="hunt-panel-body"><strong>Missions photo</strong><span id="hunt-panel-count"></span><span aria-hidden="true" class="hunt-panel-chevron">⌄</span></button><div id="hunt-panel-body"><ul id="hunt-mission-list"></ul><p id="hunt-mission-text"></p><button class="m-btn small ghost" id="hunt-mission-skip" type="button">Changer de mission</button></div></div></div>
-    <button class="hud-compass" type="button" aria-label="Orienter la vue vers le nord" title="Orienter la vue vers le nord">
+    <div class="hud-center"><button class="hud-compass" type="button" aria-label="Orienter la vue vers le nord" title="Orienter la vue vers le nord">
       <span id="compass-tape" translate="no" aria-hidden="true"></span>
       <span class="compass-needle" aria-hidden="true"></span>
       <span id="compass-target" hidden aria-hidden="true"></span>
-    </button>
-    <div class="hud-right">
-      <div class="hud-round" id="hud-round"></div>
-      <div class="hud-timer" role="timer" aria-label="Temps écoulé">
+    </button><div class="hud-timer" role="timer" aria-label="Temps écoulé">
         <svg viewBox="0 0 32 32" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
           <path d="M13 2h6m-3 0v4m9 3 2-2m-11 5v6l4 2"/>
           <circle cx="16" cy="18" r="11.5" opacity=".3"/>
           <circle id="clock-arc" cx="16" cy="18" r="11.5" transform="rotate(-90 16 18)" pathLength="100" stroke-dasharray="100"/>
         </svg>
         <span class="hud-clock" id="hud-clock">0:00</span>
-      </div>
+      </div></div>
+    <div class="hud-right" id="hud-right">
+      <div id="hunt-score-panel" hidden><div id="hunt-points" hidden></div><div id="hunt-cooldown" hidden><span id="hunt-cooldown-text"></span><div class="hunt-cooldown-track"><i id="hunt-cooldown-fill"></i></div></div><div id="hunt-buy-slot"></div></div><div class="hud-round" id="hud-round"></div>
+      
       <div class="hud-opp" id="hud-opp" hidden></div>
     </div>
   </div>
@@ -183,8 +183,8 @@
     <h3 title="Afficher / masquer">Indices</h3>
     
     <div id="hunt-photo-index" hidden><span>1. Photo du monument</span><div id="hunt-photo-lock" class="locked-hint"><span aria-hidden="true">Photographie verrouillée</span> 🔒</div><small id="hunt-photo-unlocked" hidden>✓ Débloquée · voir en haut à gauche</small></div><ol id="hint-list" translate="no"></ol>
-    <p class="hint-next" id="hint-next"></p><div id="hunt-points" hidden></div><div id="hunt-cooldown" hidden><span id="hunt-cooldown-text"></span><div class="hunt-cooldown-track"><i id="hunt-cooldown-fill"></i></div></div>
-    <button class="m-btn small" id="btn-hint" type="button">Indice maintenant</button>
+    <p class="hint-next" id="hint-next"></p>
+    <div id="classic-hint-slot"><button class="m-btn small" id="btn-hint" type="button">Indice maintenant</button></div>
     
   </aside>
 
@@ -286,7 +286,7 @@
 <script src="data.js?v=9" defer></script>
 <script src="net.js?v=7" defer></script>
 <script src="cases.js?v=38" defer></script>
-<script src="game.js?v=56" defer></script>
+<script src="game.js?v=57" defer></script>
 <script src="sync.js?v=10" defer></script>
 <div id="case-news" class="case-news" role="dialog" aria-label="Une du journal" hidden></div>
 </body>
