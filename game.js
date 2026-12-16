@@ -996,7 +996,7 @@ const HUNT_KINDS=[
 function huntFound(){S.huntFound=S.huntFound||[];return S.huntFound;}
 // Nombre d'indices visibles : le premier est donné au départ, chaque objet trouvé ou indice acheté ajoute le suivant
 function hintCount(){
- if(huntActive())return Math.min(MON.HINTS.length,1+huntFound().length+(S.asked||0));
+ if(huntActive())return Math.min(MON.HINTS.length,1+huntScore()+(S.asked||0));
  return MON.hintsUnlocked(hintEl(),S.asked);
 }
 // Points d'indices : un par quart de cercle, à 250–800 m du départ, jamais à moins de 200 m du monument
@@ -1054,7 +1054,7 @@ function pickHuntClue(){
  const what=!h?'':h.type==='text'?'« '+mText(S.m,'hints')[h.i]+' »':h.type==='distance'?'la distance jusqu’au monument':h.type==='compass'?'la direction du monument sur la boussole':'la zone du monument sur ta carte';
  $('#hunt-pop-title').textContent='Tu as trouvé '+kind.name+' !';
  $('#hunt-pop-text').textContent=what?'Nouvel indice : '+what:'Tous les indices sont déjà débloqués.';
- $('#hunt-pop-count').textContent=found.length+' / '+S.spawn.clues.length+' indices trouvés';
+ $('#hunt-pop-count').textContent=huntClues().length+' / '+S.spawn.clues.length+' indices trouvés';
  const pop=$('#hunt-pop');pop.hidden=false;pop.classList.remove('show');void pop.offsetWidth;pop.classList.add('show');
  clearTimeout(S.huntPopT);S.huntPopT=setTimeout(()=>{pop.hidden=true;},6500);
  renderHints();updateHunt();saveAll();if(S.duel)sendState(true);
@@ -1076,7 +1076,96 @@ function updateHuntMap(){
 }
 function huntResultLine(){
  if(!huntActive()||!S.spawn?.clues)return '';
- return `<p class="hunt-res">🔎 ${huntFound().length} / ${S.spawn.clues.length} indices trouvés dans la rue${S.req?` · ${S.req} acheté(s)`:''}</p>`;
+ return `<p class="hunt-res">🔎 ${huntClues().length} / ${S.spawn.clues.length} indices trouvés dans la rue · 📸 ${missionsDone().length} / ${MISSION_N} missions photo${S.req?` · ${S.req} acheté(s)`:''}</p>`;
+}
+// ---------------------------------------------------------------------
+//  Missions photo (Chasse aux indices) : « Photographie une boulangerie ».
+//  Gemini, avec la clé déjà enregistrée dans SuperSpot, juge la photo.
+//  Codage dans S.huntFound : 0–99 objets trouvés, 100+i mission réussie, 200+i mission passée.
+// ---------------------------------------------------------------------
+const MISSIONS=[
+ {k:'boulangerie',name:'une boulangerie',what:'a bakery or pastry shop (boulangerie, pâtisserie, panadería, bakery…)'},
+ {k:'pharmacie',name:'une pharmacie',what:'a pharmacy or drugstore (green cross, farmacia, apotheke, drugstore…)'},
+ {k:'cafe',name:'un café ou un bar',what:'a café, coffee shop or bar with its sign or terrace'},
+ {k:'restaurant',name:'un restaurant',what:'a restaurant (sign, menu, terrace, noren curtains…)'},
+ {k:'banque',name:'une banque ou un distributeur',what:'a bank branch or an ATM / cash machine'},
+ {k:'hotel',name:'un hôtel',what:'a hotel entrance or hotel sign'},
+ {k:'epicerie',name:'une épicerie ou un supermarché',what:'a grocery, convenience store or supermarket'},
+ {k:'bus',name:'un arrêt de bus ou de tram',what:'a bus stop or tram stop (shelter, pole or sign)'},
+ {k:'station',name:'une station-service',what:'a gas / petrol station (pumps or fuel brand canopy)'},
+ {k:'eglise',name:'une église ou un lieu de culte',what:'a church, temple, shrine, mosque or other place of worship (not the famous monument itself)'},
+];
+const MISSION_N=2,MISSION_MODELS=['gemini-3.5-flash-lite','gemini-3.1-flash-lite','gemini-3.6-flash'];
+const huntClues=()=>huntFound().filter(i=>i<100);
+const missionsDone=()=>huntFound().filter(i=>i>=100&&i<200).map(i=>i-100);
+const huntScore=()=>huntClues().length+missionsDone().length;
+function missionOrder(){const r=seeded('mi'+(S.m?.id||'')+(S.spawn?.pano||''));return MISSIONS.map((m,i)=>[r(),i]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);}
+function currentMission(){
+ if(!huntActive()||missionsDone().length>=MISSION_N)return null;
+ const f=huntFound(),i=missionOrder().find(i=>!f.includes(100+i)&&!f.includes(200+i));
+ return i==null?null:{i,...MISSIONS[i]};
+}
+function geminiKey(){return localStorage.getItem('superspot.geminiKey')||S.key;}
+function renderMission(){
+ const el=$('#hunt-mission');if(!el)return;
+ const m=currentMission(),on=huntActive()&&!!S.startAt&&!S.over;
+ el.hidden=!on;if(!on)return;
+ const done=missionsDone().length;
+ el.classList.toggle('busy',!!S.missionBusy);
+ $('#hunt-mission-text').innerHTML=m?`📸 <b>Mission ${done+1}/${MISSION_N}</b> : photographie <b>${esc(m.name)}</b> pour gagner un indice.`:`📸 Missions réussies : ${done}/${MISSION_N}`;
+ $('#hunt-mission-skip').hidden=!m||!!S.missionBusy;
+}
+function skipMission(){const m=currentMission();if(!m||S.missionBusy)return;huntFound().push(200+m.i);renderMission();saveAll();sfx('page');}
+async function shotBase64(shot){
+ const res=await fetch(staticUrl(shot),{referrerPolicy:'no-referrer-when-downgrade'});
+ if(!res.ok)throw new Error('image '+res.status);
+ const b=await res.blob();
+ return await new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=ko;r.readAsDataURL(b);});
+}
+async function askGemini(img,m){
+ const key=geminiKey();let last;
+ const prompt=`This is a Google Street View image. Mission: the player must photograph ${m.what}. Look only at what is clearly visible. Answer JSON only: {"ok":true|false,"confidence":0-1,"seen":"what you see, in French, max 8 words"}. ok=true only if such a place is clearly visible and recognisable (sign, storefront, typical objects).`;
+ for(const model of MISSION_MODELS){
+  try{
+   const res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`,{method:'POST',referrerPolicy:'no-referrer-when-downgrade',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({contents:[{parts:[{text:prompt},{inline_data:{mime_type:'image/jpeg',data:img}}]}],generationConfig:{responseMimeType:'application/json',maxOutputTokens:1024}}),
+    signal:AbortSignal.timeout?AbortSignal.timeout(25000):undefined});
+   const data=await res.json().catch(()=>({}));
+   if(!res.ok||data.error){const e=new Error(data.error?.message||res.statusText);e.status=res.status;throw e;}
+   const txt=(data.candidates?.[0]?.content?.parts||[]).filter(p=>!p.thought).map(p=>p.text||'').join('');
+   const j=JSON.parse((txt.match(/\{[\s\S]*\}/)||['{}'])[0]);
+   return {ok:!!j.ok&&(+j.confidence||0)>=.5,seen:String(j.seen||'').slice(0,80)};
+  }catch(e){last=e;if(e.status===400||e.status===403)break;}
+ }
+ throw last||new Error('Gemini');
+}
+// Photo qui ne montre pas le monument : on la soumet à la mission en cours
+async function tryMission(shot){
+ const m=currentMission();
+ if(!m||S.missionBusy)return false;
+ S.missionBusy=true;renderMission();
+ toast('📸 Gemini regarde ta photo…',20000);
+ const round=S.m?.id;
+ try{
+  const ok=await askGemini(await shotBase64(shot),m);
+  if(S.over||S.m?.id!==round||currentMission()?.i!==m.i)return true;
+  if(ok.ok){
+   huntFound().push(100+m.i);sfx('found');
+   const n=hintCount(),h=MON.HINTS[n-1];
+   const what=!h?'':h.type==='text'?'« '+mText(S.m,'hints')[h.i]+' »':h.type==='distance'?'la distance jusqu’au monument':h.type==='compass'?'la direction du monument sur la boussole':'la zone du monument sur ta carte';
+   $('#hunt-pop-title').textContent='Mission réussie : '+m.name+' !';
+   $('#hunt-pop-text').textContent=(ok.seen?'Gemini a vu : '+ok.seen+'. ':'')+(what?'Nouvel indice : '+what:'Tous les indices sont déjà débloqués.');
+   $('#hunt-pop-count').textContent=missionsDone().length+' / '+MISSION_N+' missions photo';
+   const pop=$('#hunt-pop');pop.hidden=false;pop.classList.remove('show');void pop.offsetWidth;pop.classList.add('show');
+   clearTimeout(S.huntPopT);S.huntPopT=setTimeout(()=>{pop.hidden=true;},6500);
+   $('#toast').classList.remove('on');
+   renderHints();saveAll();if(S.duel)sendState(true);
+  }else toast('Pas validé'+(ok.seen?' : Gemini voit « '+ok.seen+' »':'')+'. Cherche '+m.name+' bien visible.',4200);
+ }catch(e){
+  console.warn('Mission photo',e);
+  toast(e.status===400||e.status===403?'Gemini refuse la clé : enregistre ta clé Gemini dans SuperSpot (Paramètres).':e.status===429?'Quota Gemini atteint, réessaie plus tard.':'Gemini n’a pas pu juger la photo, réessaie.',4200);
+ }finally{S.missionBusy=false;renderMission();}
+ return true;
 }
 function initCase(){
  renderCaseHome();
@@ -1084,6 +1173,7 @@ function initCase(){
  $('#btn-hunt-solo').onclick=()=>{if(checkIdentity())startSolo($('#solo-diff').value,false,true);};
  $('#btn-hunt-duel').onclick=()=>{if(checkIdentity())createRoom(false,true);};
  $('#hunt-clue').onclick=pickHuntClue;
+ $('#hunt-mission-skip').onclick=skipMission;
  $('#btn-case-duel').onclick=()=>{if(checkIdentity())createRoom(true);};
  $('#case-files').onclick=e=>{const b=e.target.closest('[data-proof]');if(b&&!b.disabled)selectCaseProof(+b.dataset.proof);};
  $('#case-decode').onclick=()=>setLens(!S.lensOn);
@@ -1429,7 +1519,7 @@ function showIntro(first) {
   $('#intro-name').textContent = mText(m, 'name');
   $('#intro-city').textContent = mText(m, 'city');
   $('#intro-story').textContent = mText(m, 'story');
-  $('#intro-hint').textContent = mText(m, 'hints')[0] + (huntActive() ? ' — Aucun autre indice ne tombera tout seul : ils sont cachés dans les rues autour de toi. Cherche les cercles dorés sur ta carte et ramasse ce que tu y trouves.' : '');
+  $('#intro-hint').textContent = mText(m, 'hints')[0] + (huntActive() ? ' — Aucun autre indice ne tombera tout seul : ils sont cachés dans les rues autour de toi. Cherche les cercles dorés sur ta carte et ramasse ce que tu y trouves. Tu peux aussi réussir des missions photo (une boulangerie, une pharmacie…) : Gemini vérifie ta photo.' : '');
   const img = $('#intro-photo'), credit = $('#intro-credit');
   img.hidden = true;
   credit.hidden = true;
@@ -1494,7 +1584,7 @@ function tickRound() {
   if (huntActive()) {
     updateHunt();
     const left = MON.HINTS.length - n, total = S.spawn?.clues?.length || HUNT_N;
-    $('#hint-next').textContent = left <= 0 ? tr('Tous les indices sont débloqués.') : `🔎 ${huntFound().length}/${total} indices trouvés · cherche les cercles dorés de ta carte`;
+    $('#hint-next').textContent = left <= 0 ? tr('Tous les indices sont débloqués.') : `🔎 ${huntClues().length}/${total} indices trouvés · cherche les cercles dorés de ta carte`;
     $('#btn-hint').hidden = left <= 0;
     if (el >= MON.ROUND_MS) roundTimeout();
     return;
@@ -1508,7 +1598,7 @@ function renderHints() {
   if (!S.m) return;
   if(caseActive()&&caseState().stage<3){$('#hint-list').replaceChildren();$('#compass-target').hidden=true;return;}
   const n = hintCount();
-  S.shownHints = n;
+  renderMission(); S.shownHints = n;
   const pos = panoPos();
   const items = MON.HINTS.slice(0, n).map((h) => {
     if (h.type === 'text') return `<li>${esc(mText(S.m, 'hints')[h.i])}</li>`;
@@ -1597,6 +1687,7 @@ function shoot() {
   const fov = MON.zoomToFov(S.pano.getZoom());
   const res = MON.checkPhoto({ ...pos, heading: pov.heading, pitch: pov.pitch, fov }, S.m);
   if (!res.ok) {
+    if (huntActive() && currentMission()) { tryMission({ pano: S.pano.getPano(), h: Math.round(pov.heading * 10) / 10, p: Math.round(pov.pitch * 10) / 10, fov: Math.round(fov * 10) / 10 }); return; }
     toast(res.reason === 'far' ? 'Raté : trop loin pour une belle photo, rapproche-toi.'
       : res.reason === 'aim' ? 'Raté : le monument n\'est pas dans le cadre.'
         : 'Raté : vise le monument, pas le ciel ni le sol.', 2600);
@@ -1610,7 +1701,7 @@ function roundTimeout() {
   if (S.over) return;
   if (S.duel) { S.duel.timeout[S.duel.round] = true; endDuelRound(); } else soloEnd(null);
 }
-function stopRound() { $('#hunt-clue').hidden=true;$('#hunt-signal').hidden=true;$('#hunt-pop').hidden=true; ambient(null); if(S.witnessZone){S.witnessZone.setMap(null);S.witnessZone=null;} if($('#case-street-dialog').open)$('#case-street-dialog').close(); if($('#case-dialog').open)$('#case-dialog').close(); S.over = true; clearInterval(S.tick); $('#intro').hidden = true; }
+function stopRound() { $('#hunt-mission').hidden=true;$('#hunt-clue').hidden=true;$('#hunt-signal').hidden=true;$('#hunt-pop').hidden=true; ambient(null); if(S.witnessZone){S.witnessZone.setMap(null);S.witnessZone=null;} if($('#case-street-dialog').open)$('#case-street-dialog').close(); if($('#case-dialog').open)$('#case-dialog').close(); S.over = true; clearInterval(S.tick); $('#intro').hidden = true; }
 function quitGame() {
   if (S.duel) {
     // Adversaire parti ou injoignable : on sort tout de suite, sans question.
@@ -1843,7 +1934,7 @@ function renderLobby() {
 
 function packState() {
   const d = S.duel, r = d.round;
-  const o = { t: 'st', name: S.name, r, found: d.found, asked: d.asked, ready: d.ready, investigationProgress:caseProgress(), hunt: huntActive() ? huntFound().length : undefined };
+  const o = { t: 'st', name: S.name, r, found: d.found, asked: d.asked, ready: d.ready, investigationProgress:caseProgress(), hunt: huntActive() ? huntScore() : undefined };
   if (d.role === 'host') {
     o.cfg = d.cfg;
     o.rounds = d.rounds.map((x) => ({ m: x.m, s: [x.spawn.pano, x.spawn.lat, x.spawn.lng, x.spawn.h, x.spawn.witness||null, x.spawn.clues||null], v: x.pic ? [x.pic.pano, x.pic.h, x.pic.p, x.pic.fov] : null }));
@@ -2084,7 +2175,7 @@ function renderOpp() {
   if (!d || !d.round) return;
   const r = d.round;
   const away = d.opp.left || Date.now() - d.opp.seen > 20000;
-  const st = d.opp.found[r] ? tr('a trouvé !') : away ? tr('déconnecté…') : d.cfg.investigation ? ((d.opp.investigationProgress?.stage||0)+'/3 déductions · '+(d.opp.investigationProgress?.proofs||0)+'/4 preuves') : d.cfg.hunt ? ('🔎 '+(d.opp.hunt||0)+'/'+(S.spawn?.clues?.length||HUNT_N)+' indices') : tr('cherche…');
+  const st = d.opp.found[r] ? tr('a trouvé !') : away ? tr('déconnecté…') : d.cfg.investigation ? ((d.opp.investigationProgress?.stage||0)+'/3 déductions · '+(d.opp.investigationProgress?.proofs||0)+'/4 preuves') : d.cfg.hunt ? ('🔎 '+(d.opp.hunt||0)+'/'+((S.spawn?.clues?.length||HUNT_N)+MISSION_N)+' indices') : tr('cherche…');
   const sc = duelScores();
   $('#hud-opp').innerHTML = `<i class="dot${away ? ' off' : ''}"></i>${esc(d.opp.name || tr('Adversaire'))} <small>${esc(st)}</small> <b>${sc.my}–${sc.opp}</b>`;
 }
