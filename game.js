@@ -1281,11 +1281,25 @@ async function shotBase64(shot){
  return await new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=ko;r.readAsDataURL(b);});
 }
 let missionPreferredModel=MISSION_MODELS[0];
+// Adaptation internationale : la fonction de l'objet prime sur les conventions visuelles françaises.
+function missionLocalContext(m,location){
+ const country=String(location?.cc||'').toUpperCase();
+ const city=location?.city?.en||location?.city?.fr||'';
+ const base=' Judge visual function using local conventions, not French or Western defaults. Accept local scripts, languages, symbols, colours, shapes, materials, road layouts, driving side, markings and architecture. Use geographic context only to interpret visible evidence, never as proof. Require the exact requested category; reject ambiguity and similar but different objects.';
+ const groups=[
+  [['panneau','passage','passage-protege','feu','parking','plaque','borne'], ' Accept locally valid road signs, signal layouts and markings, including non-zebra crossings. Distinguish pedestrian crossings from bicycle-only lanes and stop lines. Read local symbols or scripts where visible.'],
+  [['taxi','bus','tram','arret','ferry'], ' Recognise local transit identifiers, route signs, liveries, vehicle shapes and stop infrastructure. A taxi need not be yellow or have a roof sign if other visible evidence identifies it. Do not equate any ordinary car with a taxi; a bus shelter must actually be a shelter.'],
+  [['rouge','allemande','moto','utilitaire','velo'], ' Accept regional vehicle designs and brands, but retain the requested colour, brand, or vehicle category. Require visible identifying features.'],
+  [['boulangerie','pharmacie','cafe','restaurant','banque','hotel','epicerie','station','coiffeur','fleuriste','librairie','velo-shop','cinema','boucherie','glacier','pizzeria','gelateria','sushi','ramen','tapas','pub','churrasco','patisserie','kebab','fishchips','terrasse','enseigne'], ' Recognise local-language signage, products, menus, displays, shop layouts and service symbols. Do not require familiar chains, a green pharmacy cross, Latin script, French signs or Western storefronts. Require visible evidence of the specific business or object requested, not just a generic shop.'],
+  [['poste','bibliotheque','mairie','eglise','marche','fontaine','passerelle','horloge','escaliers','lampadaire','banc','poubelle','boite'], ' Recognise local public infrastructure, postal systems, religious architecture, street furniture and markets by visible function; colours and designs vary. Distinguish public from private where the mission requires it.']
+ ];
+ const rule=groups.find(([keys])=>keys.includes(m.k))?.[1]||'';
+ return ' Location context: '+(country||'unknown')+(city?', '+city:'')+'.'+base+rule;
+}
 async function askGemini(img,m){
  const started=performance.now();
  const key=geminiKey();let last;
- const country=String(S.m?.cc||'').toUpperCase();
- const localContext=country?` Country context: ${country}. Accept local variations in road markings, sign shapes, colours, language and storefront design; do not require French conventions. Location is context, not proof.`:'';
+ const localContext=missionLocalContext(m,S.m);
  const prompt=m.monument?`Inspect only the pixels of this Street View photograph. Is the actual monument ${m.what} clearly visible and recognisable in the photograph? Require distinctive visible architectural or sculptural features of this exact monument, not merely nearby streets, buildings, vehicles, signs, maps or its name. Reject if hidden, off-frame, too small to identify, or uncertain. Do not infer visibility from location. JSON only: {"ok":boolean,"confidence":number 0 to 1,"seen":"French, max 5 words"}.`:`Street View photo. Is ${m.what} clearly visible and recognisable?${localContext} Reject ambiguous evidence. JSON only: {"ok":boolean,"confidence":number 0 to 1,"seen":"French, max 5 words"}.`;
  for(const model of [missionPreferredModel,...MISSION_MODELS.filter(x=>x!==missionPreferredModel)]){
   try{
