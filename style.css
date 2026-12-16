@@ -678,3 +678,36 @@ button.mon-detail-thumb:focus-visible { outline:2px solid var(--gold); outline-o
 @keyframes witness-idle{to{transform:rotate(1.5deg) translateY(-2px)}}#case-street-other{color:#f4dfb9;margin-top:8px}#case-street-photo.photo-delivered{animation:archive-slip .6s ease-out}
 @media(max-width:680px){#case-dialog .case-head{padding:9px 12px}.case-book{padding:6px}.case-leaf{padding:12px}.case-book::after,.case-cover,.case-flipping-leaf{display:none!important}#case-archive-image{max-height:160px}#case-street-signal{bottom:165px}}
 @media(prefers-reduced-motion:reduce){.case-cover,.case-flipping-leaf{display:none!important}#case-paper.turn-page,#case-archive-frame,#case-encounter svg,#case-street-photo.photo-delivered{animation:none}}
+/* ---- Enquête v35 : cartes de déduction, tampon, journal, témoin, rapport ---- */
+.case-answer-label{margin:4px 0 8px;font-weight:700;color:#3b2a18;font-family:Georgia,serif;font-size:1.05rem}
+.case-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.case-choice{display:flex;align-items:center;gap:8px;min-height:46px;padding:8px 10px;border:1px solid #a58a61;border-radius:6px;background:#f3e7cf;color:#35291d;font:600 .95rem Georgia,serif;text-align:left;cursor:pointer;box-shadow:0 2px 0 #b99d72;transition:transform .12s,box-shadow .12s,background .12s}
+.case-choice img{flex:none;border:1px solid #0003;border-radius:2px}
+.case-choice:hover:not(:disabled){transform:translateY(-2px) rotate(-.4deg);background:#fff4da;box-shadow:0 5px 0 #b99d72}
+.case-choice:disabled{cursor:not-allowed;opacity:.55}
+.case-choice.struck{opacity:.45;text-decoration:line-through 2px #9b1c12;background:#e5d6b5}
+.case-choice.struck img{filter:grayscale(1)}
+.case-lock{margin:6px 0 0;color:#9b1c12;font-size:.85rem;min-height:1.1em}.case-lock:empty{display:none}
+#case-proof-text{white-space:pre-line}#case-proof-text.typing::after{content:'▌';animation:case-caret .6s steps(1) infinite}
+@keyframes case-caret{50%{opacity:0}}
+#case-decode{margin-top:6px;background:#3a2a1b;border-color:#6b4b2d}#case-decoded{background:#fff6dc;border-left:3px solid #b0892f;padding:6px 8px;border-radius:3px;font-style:italic}#case-decoded:empty{display:none}
+.case-stamp{position:absolute;z-index:20;left:50%;top:38%;pointer-events:none;padding:8px 22px;border:5px solid;border-radius:8px;font:900 2.1rem/1 Georgia,serif;letter-spacing:.08em;opacity:0;transform:translate(-50%,-50%) rotate(-12deg) scale(2.4);mix-blend-mode:multiply}
+.case-stamp.ok{color:#1f6b2f;border-color:#1f6b2f}.case-stamp.ko{color:#a3170e;border-color:#a3170e}
+.case-stamp.show{animation:case-stamp 1.6s ease-out forwards}
+@keyframes case-stamp{0%{opacity:0;transform:translate(-50%,-50%) rotate(-12deg) scale(2.4)}18%{opacity:.92;transform:translate(-50%,-50%) rotate(-12deg) scale(1)}75%{opacity:.92}100%{opacity:0;transform:translate(-50%,-50%) rotate(-12deg) scale(1)}}
+.case-journal{margin:6px 0;color:#35291d}.case-journal summary{cursor:pointer;font-weight:700;font-family:Georgia,serif}
+.case-log{list-style:none;margin:6px 0 0;padding:0;max-height:150px;overflow:auto;font-size:.82rem;line-height:1.45}
+.case-log li{padding:3px 0;border-bottom:1px dashed #b49b74}.case-log time{font-family:ui-monospace,monospace;color:#8a6a3f;margin-right:4px}.case-log .empty{color:#80674b;font-style:italic}
+.street-role{display:block;margin:-8px 0 10px;color:#b8a78d;letter-spacing:.05em}
+.street-choices{display:grid;gap:8px;margin:10px 0}.street-choices .m-btn{text-align:left}
+#res-case:not([hidden]){margin:12px 0}
+.case-report{position:relative;text-align:left;background:#e8d8b7;color:#332719;border-radius:6px;padding:16px 18px;font-family:Georgia,serif;box-shadow:inset 0 0 0 2px #b99d72}
+.case-report h3{margin:0 0 10px;font-size:1.2rem}
+.case-report dl{display:grid;grid-template-columns:auto auto;justify-content:start;gap:4px 18px;margin:0 0 10px}.case-report dt{color:#6b5236}.case-report dd{margin:0;font-family:ui-monospace,monospace}
+.report-stamp{position:absolute;right:14px;top:12px;padding:4px 10px;border:3px solid #1f6b2f;color:#1f6b2f;font-weight:900;letter-spacing:.08em;transform:rotate(8deg);border-radius:5px;animation:case-stamp-in .5s ease-out both}
+.report-stamp.ko{color:#a3170e;border-color:#a3170e}
+@keyframes case-stamp-in{from{opacity:0;transform:rotate(8deg) scale(2.2)}to{opacity:1;transform:rotate(8deg) scale(1)}}
+.report-grade{display:flex;align-items:center;gap:10px;margin:6px 0;font-size:1.15rem;font-weight:700}
+.grade-letter{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;color:#fff;font-size:1.5rem;background:#7a6650}
+.grade-letter.g-S{background:linear-gradient(135deg,#d9a520,#8a5d00)}.grade-letter.g-A{background:#2f6b3a}.grade-letter.g-B{background:#3b5a86}
+@media(max-width:480px){.case-choices{grid-template-columns:1fr}.case-stamp{font-size:1.5rem}}

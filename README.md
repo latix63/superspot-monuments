@@ -34,3 +34,11 @@ un monument est tiré au sort, tu lis un petit bout de son histoire et un indice
 ## Tests
 
 `node tests/monuments.test.js`. Pour tester un duel seul : `index.html?localnet` dans deux onglets du même navigateur.
+
+## Mode Enquête
+
+Six dossiers (`cases.js`) : on déduit le pays puis la ville à partir de pièces à conviction,
+on interroge un témoin fictif placé dans la rue (il donne la direction du monument et sa photo),
+on identifie le monument puis on le photographie. Une fausse piste coûte 45 s, un coup de loupe 30 s ;
+le rapport final attribue un grade (S, A, B, C) et les dossiers résolus sont gardés dans
+`localStorage` (`superspot.mon.cases`). Tests : `node tests/cases.test.js`.
