@@ -199,7 +199,7 @@ body:not([data-screen=scr-game]) .toast { position: fixed; }
 .intro-card h2 { font-family: var(--display); font-size: 2.6rem; text-transform: uppercase; color: var(--gold); margin: 6px 0 0; line-height: 1; }
 .intro-city { color: var(--muted); margin: 4px 0 14px; }
 .intro-story { line-height: 1.6; font-size: 1.02rem; }
-.intro-hint { background: var(--panel-2); border-radius: 10px; padding: 12px; line-height: 1.5; margin: 16px 0; }
+.intro-hint { background: var(--panel-2); border-radius: 10px; padding: 12px; line-height: 1.5; text-align: justify; text-align-last: left; margin: 16px 0; }
 .intro-hint b { color: var(--gold); }
 .intro-wait { color: var(--muted); min-height: 1.2em; margin: 10px 0 0; }
 .loading { position: fixed; inset: 0; background: rgba(0, 0, 0, .7); display: grid; place-content: center; justify-items: center; z-index: 50; }
