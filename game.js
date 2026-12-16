@@ -1068,7 +1068,10 @@ const huntWait=()=>Math.max(0,HUNT_COOLDOWN-(elapsed()-(S.huntLastHint||0)));
 const canBuyHunt=()=>missionsDone().length>0&&huntWait()===0&&huntPoints()>=HUNT_COST&&hintCount()<MON.HINTS.length;
 function renderHuntControls(){
  const on=huntActive();
- $('#hunt-points').hidden=!on;$('#hunt-cooldown').hidden=!on;
+ $('#hunt-points').hidden=!on;$('#hunt-cooldown').hidden=!on;$('#hunt-score-panel').hidden=!on;
+ const slot=$(on?'#hunt-buy-slot':'#classic-hint-slot'),hintBtn=$('#btn-hint');if(hintBtn.parentElement!==slot)slot.append(hintBtn);
+ $('#hud-right').hidden=!on&&!S.duel;
+ $('#scr-game').classList.toggle('hunt-hud',on);
  if(!on){$('#btn-hint').disabled=false;return;}
  $('#hunt-points').textContent=huntPoints().toLocaleString('fr-FR')+' pts';
  const wait=huntWait(),btn=$('#btn-hint');
