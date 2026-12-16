@@ -490,7 +490,7 @@ function renderCaseLog(){
  $('#case-log').innerHTML=p.log.slice().reverse().map(e=>`<li><time>${MON.fmtClock(e.t*1000)}</time> ${esc(e.x)}</li>`).join('')||'<li class="empty">Rien pour l’instant.</li>';
 }
 function caseStamp(ok,text){
- const s=$('#case-stamp');s.textContent=text;s.className='case-stamp '+(ok?'ok':'ko');void s.offsetWidth;s.classList.add('show');s.onanimationend=()=>s.classList.remove('show');
+ setTimeout(()=>sfx(ok?'stamp':'wrong'),260);const s=$('#case-stamp');s.textContent=text;s.className='case-stamp '+(ok?'ok':'ko');void s.offsetWidth;s.classList.add('show');s.onanimationend=()=>s.classList.remove('show');
 }
 const archiveCache=new Map();
 function caseArchive(file){
@@ -531,7 +531,7 @@ function typeText(el,text,animate){
  let n=0;el.textContent='';el.classList.add('typing');
  const done=()=>{clearInterval(typeTimer);el.textContent=text;el.classList.remove('typing');el.onclick=null;};
  el.onclick=done;
- typeTimer=setInterval(()=>{n+=2;el.textContent=text.slice(0,n);if(n>=text.length)done();},16);
+ typeTimer=setInterval(()=>{n+=2;el.textContent=text.slice(0,n);if(n%6===0)sfx('key');if(n>=text.length)done();},16);
 }
 function casePhoto(){
  const p=caseState(),img=$('#case-photo');
@@ -551,6 +551,7 @@ function casePhoto(){
 }
 function selectCaseProof(i){
  const p=caseState(),c=curCase(),page=c.pages[i];if(!page||PAGE_STAGE[i]>p.stage)return;
+ if(i!==p.selected)sfx('page');
  turnCasePage(p.selected,i);p.selected=i;setLens(false);renderScene(i);
  const first=!p.seen.includes(i);
  if(first){p.seen.push(i);caseLog('Pièce lue : '+page.title+'.');}
@@ -585,7 +586,7 @@ function chooseCase(key){
   caseStamp(true,['','PAYS CONFIRMÉ','VILLE CONFIRMÉE','IDENTIFIÉ'][p.stage]);
   caseLog(['','Pays confirmé : ','Ville confirmée : ','Monument identifié : '][p.stage]+label+'.');
   $('#case-message').textContent=['','Pays identifié. La carte postale et la carte du pays sont accessibles.','Ville identifiée. Descends dans la rue : un témoin t’y attend.','Identité confirmée. Rapporte la preuve photographique !'][p.stage];
-  if(p.stage===3){$('#hud-name').textContent=mText(S.m,'name');$('#hud-city').textContent=mText(S.m,'city');$('#hud-flag').hidden=false;$('#hints').hidden=false;renderHints();}
+  if(p.stage===3){p.idAt=elapsed();S.shownHints=0;$('#hud-name').textContent=mText(S.m,'name');$('#hud-city').textContent=mText(S.m,'city');$('#hud-flag').hidden=false;$('#hints').hidden=false;renderHints();}
   chapterCard(p.stage);
   if(p.stage===1)selectCaseProof(1);
   if(p.stage===2){selectCaseProof(2);setTimeout(()=>{if($('#case-dialog').open)$('#case-dialog').close();toast('Suis le signal du témoin dans la rue et interroge-le.',4500);},2300);}
@@ -604,7 +605,7 @@ function openCaseBoard(){
 // Point de rencontre choisi dans le graphe réel des panoramas, transmis par l'hôte.
 // On marche de panorama en panorama en s'éloignant du départ jusqu'à 220 m au moins,
 // pour que le témoin se mérite (un panorama Google fait environ 10 m).
-const WITNESS_MIN_M=220,WITNESS_HOPS=45;
+const WITNESS_MIN_M=420,WITNESS_HOPS=90;
 async function prepareCaseWitness(spawn){
  if(spawn.witness)return spawn.witness;
  const origin={lat:spawn.lat,lng:spawn.lng};
@@ -623,7 +624,9 @@ async function prepareCaseWitness(spawn){
   if(!links.length)break;
   const turn=l=>Math.abs(((l.heading??heading)-heading+540)%360-180);
   links.sort((a,b)=>turn(a)-turn(b)||String(a.pano).localeCompare(String(b.pano)));
-  const next=links.find(l=>turn(l)<100)||links[0];
+  // Le plus souvent tout droit, parfois on tourne à un carrefour : le témoin n'est pas au bout de la rue
+  const ahead=links.filter(l=>turn(l)<100),side=ahead.filter(l=>turn(l)>=35);
+  const next=(side.length&&hop>3&&Math.random()<.35?side[Math.floor(Math.random()*side.length)]:ahead[0])||links[0];
   heading=next.heading??heading;current=next.pano;visited.add(current);
  }
  if(!best)throw Error('Aucun point de rencontre relié au départ. Relance le dossier.');
@@ -639,12 +642,23 @@ function caseEncounterInfo(){
 function caseEncounterReady(){
  const info=caseEncounterInfo();return !!info&&info.distance<=25&&(info.distance<4||Math.abs(info.delta)<=info.half);
 }
+// Signal « chaud / froid » : ni distance exacte ni flèche tant qu'on n'est pas tout près
+const WARMTH=[[40,'Brûlant','burning'],[90,'Chaud','hot'],[180,'Tiède','warm'],[320,'Froid','cold'],[Infinity,'Glacial','icy']];
 function updateCaseEncounter(){
  const info=caseEncounterInfo(),signal=$('#case-street-signal'),marker=$('#case-encounter');
- signal.hidden=!info;marker.hidden=!info||info.distance>90||Math.abs(info.delta)>info.half;
+ signal.hidden=!info;marker.hidden=!info||info.distance>35||Math.abs(info.delta)>info.half;
+ $('#scr-game').classList.toggle('case-noir',caseActive()&&caseState().stage===2);
  if(!info)return;
- $('#case-street-distance').textContent=curCase().witness.name+' · '+Math.round(info.distance)+' m';
- $('#case-street-arrow').style.transform='rotate('+info.delta+'deg)';
+ const w=WARMTH.find(([max])=>info.distance<max),prev=S.lastWarm;
+ let trend='';
+ if(prev!=null&&Math.abs(info.distance-prev)>=8){trend=info.distance<prev?'▲ ça se réchauffe':'▼ ça se refroidit';S.lastWarm=info.distance;S.warmTrend=trend;}
+ else if(prev==null)S.lastWarm=info.distance;
+ signal.dataset.warm=w[2];
+ $('#case-street-distance').textContent=curCase().witness.name+' · '+w[1]+(S.warmTrend?' · '+S.warmTrend:'');
+ const arrow=$('#case-street-arrow');arrow.hidden=info.distance>40;
+ arrow.style.transform='rotate('+info.delta+'deg)';
+ if(!marker.hidden&&!S.bellRung){S.bellRung=1;sfx('bell');}
+ if(marker.hidden)S.bellRung=0;
  marker.style.left=(50+Math.max(-42,Math.min(42,info.delta/info.half*42)))+'%';
  marker.disabled=!caseEncounterReady();
  marker.querySelector('span').textContent=marker.disabled?'Approche-toi':'Interroger';
@@ -682,7 +696,7 @@ function askWitness(k){
  let say='';
  if(k==='job'){say=w.job;caseLog(w.name+' : « '+w.job+' »');}
  if(k==='place'){say=w.place;caseLog(w.name+' : « '+w.place+' » '+caseDirection());}
- if(k==='photo'){p.photo=true;if(!p.seen.includes(2))p.seen.push(2);p.selected=2;caseLog(w.name+' te remet sa photographie.');}
+ if(k==='photo'){sfx('shutter');p.photo=true;if(!p.seen.includes(2))p.seen.push(2);p.selected=2;caseLog(w.name+' te remet sa photographie.');}
  renderStreetWitness(say||undefined);if(k==='place')$('#case-street-speech').textContent+=' '+caseDirection().replace('Il indique','Il pointe du doigt vers');caseChanged();
 }
 // Résultat : rapport d'enquête (temps, pénalités, grade) et dossiers résolus
@@ -753,7 +767,7 @@ function renderScene(i){
   const back=sceneEl('div','pc-back',`<p class="sc-hand">${esc(page.text)}</p><div class="pc-lines"></div>`);
   const st=sceneEl('div','sc-stamp small');caseImg(st,wikiThumb(c.stamp,200));back.append(st,sceneEl('div','sc-mark small',postmark('POSTE')));
   card.append(sceneEl('div','pc-inner'));card.firstChild.append(front,back);
-  card.onclick=()=>{if(S.lensOn)return;p.flipped=!card.classList.contains('flipped');card.classList.toggle('flipped',p.flipped);if(p.flipped&&!p.log.some(e=>e.x.startsWith('Carte postale retournée')))caseLog('Carte postale retournée : un message au dos.');saveAll();renderCaseLog();};
+  card.onclick=()=>{if(S.lensOn)return;sfx('flip');p.flipped=!card.classList.contains('flipped');card.classList.toggle('flipped',p.flipped);if(p.flipped&&!p.log.some(e=>e.x.startsWith('Carte postale retournée')))caseLog('Carte postale retournée : un message au dos.');saveAll();renderCaseLog();};
   scene.append(card,sceneEl('span','sc-hint',p.flipped?'':'Clique pour retourner la carte'));
  }
  if(i===2){
@@ -809,7 +823,7 @@ function revealSecret(){
  lensHold=0;
  const p=caseState(),i=p.selected,page=curCase().pages[i];
  if(!page?.loupe||p.decoded.includes(i)||p.stage>=3&&i!==3)return;
- p.decoded.push(i);caseLog('Détail trouvé à la loupe sur « '+page.title+' » (+'+CASES.LOUPE_MS/1000+' s).');
+ sfx('found');p.decoded.push(i);caseLog('Détail trouvé à la loupe sur « '+page.title+' » (+'+CASES.LOUPE_MS/1000+' s).');
  $('#case-scene .case-secret')?.classList.add('found');
  $('#case-decoded').textContent='🔍 '+page.loupe;$('#case-decoded').classList.remove('pop');void $('#case-decoded').offsetWidth;$('#case-decoded').classList.add('pop');
  setLens(false);$('#case-decode').hidden=true;caseChanged();
@@ -819,7 +833,7 @@ function chapterCard(stage){
  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
  const c=$('#case-chapter-card'),t=[['CHAPITRE I','Le pays'],['CHAPITRE II','La ville'],['CHAPITRE III','Le témoin'],['CHAPITRE IV','La preuve']][stage];
  if(!t)return;
- c.innerHTML=`<small>DOSSIER ${esc(curCase().no)}</small><strong>${t[0]}</strong><em>${t[1]}</em>`;
+ sfx('drone');c.innerHTML=`<small>DOSSIER ${esc(curCase().no)}</small><strong>${t[0]}</strong><em>${t[1]}</em>`;
  c.classList.remove('play');void c.offsetWidth;c.classList.add('play');
 }
 // Le carnet suit légèrement la souris
@@ -837,6 +851,42 @@ function initScene(){
  $('#case-board').addEventListener('pointermove',tiltBook);
  $('#case-board').addEventListener('pointerleave',()=>{const b=$('#case-book');b.style.setProperty('--tx','0deg');b.style.setProperty('--ty','0deg');});
 }
+// ---------- Ambiance sonore de l'enquête : sons synthétisés (aucun fichier à charger) ----------
+const SFX_KEY='superspot.mon.sound';
+const SFX={ctx:null,on:localStorage.getItem(SFX_KEY)!=='0'};
+function sfxCtx(){
+ if(!SFX.on)return null;
+ try{SFX.ctx=SFX.ctx||new (window.AudioContext||window.webkitAudioContext)();if(SFX.ctx.state==='suspended')SFX.ctx.resume();}catch(e){return null;}
+ return SFX.ctx;
+}
+function sfxNoise(a,dur,{freq=2000,q=1,gain=.15,type='bandpass'}={}){
+ const len=Math.max(1,Math.floor(a.sampleRate*dur)),buf=a.createBuffer(1,len,a.sampleRate),d=buf.getChannelData(0);
+ for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len)**2;
+ const src=a.createBufferSource(),f=a.createBiquadFilter(),g=a.createGain();
+ src.buffer=buf;f.type=type;f.frequency.value=freq;f.Q.value=q;g.gain.value=gain;
+ src.connect(f).connect(g).connect(a.destination);src.start();
+}
+function sfxTone(a,freq,dur,{gain=.12,type='sine',delay=0,slide=0}={}){
+ const o=a.createOscillator(),g=a.createGain(),t=a.currentTime+delay;
+ o.type=type;o.frequency.setValueAtTime(freq,t);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(30,freq+slide),t+dur);
+ g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(gain,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+ o.connect(g).connect(a.destination);o.start(t);o.stop(t+dur+.05);
+}
+function sfx(name){
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches&&name==='key')return;
+ const a=sfxCtx();if(!a)return;
+ if(name==='key')sfxNoise(a,.025,{freq:2600+Math.random()*900,q:3,gain:.05});
+ if(name==='page')sfxNoise(a,.32,{freq:1400,q:.6,gain:.12});
+ if(name==='flip'){sfxNoise(a,.22,{freq:900,q:.8,gain:.1});sfxNoise(a,.12,{freq:3000,q:1,gain:.04});}
+ if(name==='stamp'){sfxTone(a,90,.25,{gain:.35,slide:-40});sfxNoise(a,.08,{freq:500,q:1,gain:.25,type:'lowpass'});}
+ if(name==='wrong'){sfxTone(a,110,.45,{gain:.12,type:'sawtooth',slide:-30});sfxTone(a,104,.45,{gain:.08,type:'square'});}
+ if(name==='found'){[660,880,1320].forEach((f,i)=>sfxTone(a,f,.5,{gain:.08,delay:i*.09}));}
+ if(name==='bell'){sfxTone(a,988,1.2,{gain:.07});sfxTone(a,1480,1,{gain:.04,delay:.02});}
+ if(name==='drone'){sfxTone(a,55,2.2,{gain:.12,type:'triangle'});sfxTone(a,82.4,2,{gain:.06,delay:.3});}
+ if(name==='shutter'){sfxNoise(a,.05,{freq:4000,q:.7,gain:.2});sfxNoise(a,.06,{freq:2500,q:.7,gain:.15});}
+}
+function renderSfxBtn(){const b=$('#case-sound');if(b){b.textContent=SFX.on?'🔊':'🔇';b.setAttribute('aria-pressed',String(SFX.on));b.title=SFX.on?'Couper le son':'Activer le son';}}
+function toggleSfx(){SFX.on=!SFX.on;localStorage.setItem(SFX_KEY,SFX.on?'1':'0');renderSfxBtn();if(SFX.on)sfx('page');}
 function initCase(){
  renderCaseHome();
  $('#btn-case-solo').onclick=()=>{if(checkIdentity())startSolo($('#solo-diff').value,true);};
@@ -844,6 +894,7 @@ function initCase(){
  $('#case-files').onclick=e=>{const b=e.target.closest('[data-proof]');if(b&&!b.disabled)selectCaseProof(+b.dataset.proof);};
  $('#case-decode').onclick=()=>setLens(!S.lensOn);
  initScene();
+ renderSfxBtn();$('#case-sound').onclick=toggleSfx;
  $('#case-choices').onclick=e=>{const b=e.target.closest('[data-key]');if(b&&!b.disabled)chooseCase(b.dataset.key);};
  $('#case-prev').onclick=()=>selectCaseProof(caseState().selected-1);
  $('#case-next').onclick=()=>selectCaseProof(caseState().selected+1);
@@ -1174,8 +1225,9 @@ function showIntro(first) {
     $('#intro-hint').textContent='Déduis le pays, puis la ville, interroge le témoin et identifie le monument. Chaque fausse piste coûte 45 s, chaque coup de loupe 30 s.';
     $('#intro-photo').hidden=true;$('#intro-credit').hidden=true;
     $('#intro-tag').textContent='ENQUÊTE · '+(S.duel?'DUEL':'SOLO');
-    $('#intro').hidden=false;renderIntroWait();return;
+    $('#intro').classList.add('cinema');$('#intro').hidden=false;renderIntroWait();typeText($('#intro-story'),curCase().intro,true);return;
   }
+  $('#intro').classList.remove('cinema');
   const m = S.m;
   $('#intro-name').textContent = mText(m, 'name');
   $('#intro-city').textContent = mText(m, 'city');
@@ -1221,6 +1273,14 @@ function onIntroClose() {
   saveDuel();
 }
 const elapsed = () => (S.startAt ? Math.max(0, Date.now() - S.startAt) : 0);
+// Enquête : les indices comptent à partir de l'identification du monument, 40 % plus espacés
+const CASE_HINT_SCALE = 1.4;
+function hintEl() {
+  const el = elapsed();
+  if (!caseActive()) return el;
+  return Math.max(0, el - (caseState().idAt ?? el)) / CASE_HINT_SCALE;
+}
+const hintScale = () => (caseActive() ? CASE_HINT_SCALE : 1);
 function tickRound() {
   if (document.body.dataset.screen !== 'scr-game' || S.over) return;
   if (S.duel) renderOpp();
@@ -1231,17 +1291,18 @@ function tickRound() {
   $('#clock-arc').setAttribute('stroke-dashoffset', Math.min(100, 100 * el / MON.ROUND_MS));
   if (!S.startAt) { $('#btn-hint').hidden = true; $('#hint-next').textContent = ''; return; }
   if(caseActive()&&caseState().stage<3){if(el>=MON.ROUND_MS)roundTimeout();return;}
-  const n = MON.hintsUnlocked(el, S.asked);
+  const hel = hintEl();
+  const n = MON.hintsUnlocked(hel, S.asked);
   if (n !== S.shownHints) { if (S.shownHints && n > S.shownHints) toast('Nouvel indice !'); renderHints(); }
-  const next = MON.nextHintIn(el, S.asked);
-  $('#hint-next').textContent = next == null ? tr('Tous les indices sont débloqués.') : `${tr('Prochain indice dans')} ${MON.fmtClock(next + 999)}`;
+  const next = MON.nextHintIn(hel, S.asked);
+  $('#hint-next').textContent = next == null ? tr('Tous les indices sont débloqués.') : `${tr('Prochain indice dans')} ${MON.fmtClock(next * hintScale() + 999)}`;
   $('#btn-hint').hidden = next == null;
-  if (el >= MON.ROUND_MS) roundTimeout();
+  if ((caseActive() ? hel * CASE_HINT_SCALE : el) >= MON.ROUND_MS) roundTimeout();
 }
 function renderHints() {
   if (!S.m) return;
   if(caseActive()&&caseState().stage<3){$('#hint-list').replaceChildren();$('#compass-target').hidden=true;return;}
-  const n = MON.hintsUnlocked(elapsed(), S.asked);
+  const n = MON.hintsUnlocked(hintEl(), S.asked);
   S.shownHints = n;
   const pos = panoPos();
   const items = MON.HINTS.slice(0, n).map((h) => {
@@ -1301,7 +1362,7 @@ function updateCompass() {
 }
 function askHint() {
   if (!S.startAt) return;
-  const el = elapsed();
+  const el = hintEl();
   if (MON.nextHintIn(el, S.asked) == null) return;
   S.asked = MON.hintsUnlocked(el, S.asked); // le prochain indice tout de suite
   S.req = (S.req || 0) + 1;                   // en solo : 250 points de moins par indice demandé
