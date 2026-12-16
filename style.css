@@ -528,6 +528,12 @@ button.dex-item.got:hover, button.dex-item.got:focus-visible { border-color: var
 .mon-detail-muted, .mon-detail-source { color:var(--muted); }
 #monument-detail-body .mon-detail-source { font-size:.76rem; margin-top:16px; }
 .mon-personal-shot { display:block; width:100%; height:auto; border-radius:8px; }
-#monument-detail footer { flex:none; padding:12px 20px; border-top:1px solid var(--line); background:var(--panel); }
+#monument-detail footer { flex:none; display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap:8px; padding:12px 20px; border-top:1px solid var(--line); background:var(--panel); }
 #close-monument-detail { width:100%; }
 @media(max-width:420px) { #monument-detail-body { padding:16px 14px; } .mon-detail-head h2 { font-size:1.65rem; } .mon-spec { font-size:.82rem; } }
+
+/* MonuDex : histoire justifiée et favoris */
+#mon-wiki-intro { text-align: justify; hyphens: auto; }
+#favorite-monument-detail { width:100%; min-width:0; }
+#favorite-monument-detail[aria-pressed="true"] { color:var(--gold); border-color:var(--gold); }
+.dex-favorite-star { color:var(--gold); font-style:normal; }
