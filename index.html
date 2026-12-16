@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="style.css?v=15">
+  <link rel="stylesheet" href="style.css?v=16">
 </head>
 <body data-screen="scr-home">
 
@@ -135,11 +135,9 @@
       <button class="m-btn small" id="btn-story" type="button">Histoire</button>
     </div>
     <button class="hud-compass" type="button" aria-label="Orienter la vue vers le nord" title="Orienter la vue vers le nord">
-      <svg viewBox="-50 -50 100 100" width="64" height="64">
-        <circle r="46" class="c-ring"/>
-        <g id="compass-rose"><path d="M0-40 L6-26 L-6-26Z" class="c-north"/><text y="-14" class="c-n" font-size="14" text-anchor="middle">N</text></g>
-        <g id="compass-target" hidden><path d="M0-44 L9-22 L0-28 L-9-22Z" class="c-target"/></g>
-      </svg>
+      <span id="compass-tape" translate="no" aria-hidden="true"></span>
+      <span class="compass-needle" aria-hidden="true"></span>
+      <span id="compass-target" hidden aria-hidden="true"></span>
     </button>
     <div class="hud-right">
       <div class="hud-round" id="hud-round"></div>
@@ -252,7 +250,7 @@
 <script src="core.js?v=7" defer></script>
 <script src="data.js?v=7" defer></script>
 <script src="net.js?v=7" defer></script>
-<script src="game.js?v=15" defer></script>
+<script src="game.js?v=16" defer></script>
 <script src="sync.js?v=10" defer></script>
 </body>
 </html>
