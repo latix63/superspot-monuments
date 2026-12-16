@@ -87,7 +87,7 @@ function readIdentity() {
 function checkIdentity() {
   readIdentity();
   if (!S.name) { $('#home-error').textContent = 'Choisis d\'abord un pseudo (en haut à droite).'; $('#m-name').focus(); return false; }
-  if (!S.key) { $('#home-error').textContent = 'Il faut une clé API Google Maps (même clé que SuperSpot) pour ouvrir Street View.'; $('#m-key-box').open = true; $('#m-key').focus(); return false; }
+  if (!S.key) { $('#home-error').textContent = 'Il faut une clé API Google Maps (même clé que SuperSpot) pour ouvrir Street View.'; $('#m-key-box').open = true; const settings=$('#settings'); if(!settings.open)settings.showModal(); $('#m-key').focus(); return false; }
   $('#home-error').textContent = '';
   return true;
 }
