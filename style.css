@@ -1023,3 +1023,42 @@ button.mon-detail-thumb:focus-visible { outline:2px solid var(--gold); outline-o
 @media(prefers-reduced-motion:reduce){#scr-home .mode-layout .m-card,#scr-home .mode-layout .m-card::before,#scr-home .mode-layout button,#scr-home .mode-main .mode-icon{animation:none;transition:none}}
 @media(max-width:720px){#scr-home .mode-layout{grid-template-columns:1fr;gap:12px}#scr-home .mode-layout .m-card{grid-template-rows:auto;gap:10px;padding:16px}#scr-home .mode-duel::after{display:none}#scr-home .mode-layout .m-card p{max-width:calc(100% - 54px)}#scr-home .mode-layout .m-card::before{background-size:82px auto,auto}}
 @media(max-width:360px){#scr-home .mode-config:not(.mode-join-config){grid-template-columns:1fr}#scr-home .mode-layout .mode-tile{font-size:.92rem}}
+
+/* v48 — panneaux secondaires de l'accueil, dans la continuité des modes */
+#scr-home .home-extras>.m-key,#scr-home .home-extras>.m-dex{box-sizing:border-box;background:linear-gradient(145deg,#222326,#151619 70%);border:1px solid #ffc43d30;border-radius:14px;box-shadow:inset 0 1px #ffffff08,0 12px 32px #0004;transition:border-color .22s ease,box-shadow .22s ease,background-color .22s ease}
+#scr-home .home-extras>.m-key{width:100%;max-width:560px;margin:14px auto 0;padding:10px 14px}
+#scr-home .m-key summary{gap:8px;min-height:22px;transition:color .18s ease}
+#scr-home .m-key summary::after{transition:transform .24s ease}
+#scr-home .m-key summary .symbol{transition:transform .24s ease}
+#scr-home .m-key .key-content{padding-top:10px;border-top:1px solid #ffffff12;margin-top:10px}
+#scr-home .m-key .key-content p{margin:0 0 12px;font-size:.85rem;line-height:1.5}
+#scr-home .key-controls{display:flex;align-items:center;gap:8px}
+#scr-home .key-controls input{flex:1;min-width:0;width:auto;margin:0}
+#scr-home .key-controls button{flex:none;color:var(--gold)}
+#scr-home .m-key[open]{border-color:#ffc43d65}
+#scr-home .home-extras>.m-dex{border-top:2px solid #ffc43d80}
+#scr-home .home-extras #all-dex{transition:transform .18s ease,border-color .2s ease,box-shadow .2s ease}
+#scr-home #discoveries .dex-item{transition:transform .18s ease,border-color .2s ease,box-shadow .2s ease}
+#scr-home #discoveries .recent-thumb{transition:transform .2s ease}
+#scr-home .home-extras button:focus-visible,#scr-home .m-key summary:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+#scr-home .home-extras>.m-key:hover,#scr-home .home-extras>.m-dex:hover{border-color:#ffc43d85;box-shadow:0 10px 30px #0006,0 0 18px #ffc43d0d}
+#scr-home .m-key summary:hover .symbol{transform:rotate(-12deg)}
+#scr-home .home-extras #all-dex:hover,#scr-home .key-controls button:hover{transform:translateY(-2px);border-color:var(--gold);box-shadow:0 4px 12px #ffc43d20}
+#scr-home #discoveries .dex-item:hover{transform:translateY(-2px);box-shadow:0 5px 14px #0006}
+#scr-home #discoveries .dex-item:hover .recent-thumb{transform:scale(1.035)}
+#scr-home .home-extras button:active{transform:scale(.985)}
+}
+@media(prefers-reduced-motion:no-preference){
+#scr-home.active .home-extras>.m-key{animation:mode-arrive .36s .12s ease-out both}
+#scr-home.active .home-extras>.m-dex{animation:mode-arrive .36s .18s ease-out both}
+#scr-home .m-key[open] .key-content{animation:key-expand-in .25s ease-out both}
+@keyframes key-expand-in{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:translateY(0)}}
+@supports (interpolate-size:allow-keywords) and selector(details::details-content){
+#scr-home .m-key{interpolate-size:allow-keywords}
+#scr-home .m-key::details-content{block-size:0;overflow:clip;transition:block-size .28s ease,content-visibility .28s allow-discrete}
+#scr-home .m-key[open]::details-content{block-size:auto}
+}
+}
+@media(max-width:480px){#scr-home .home-extras>.m-key{padding:10px 12px}#scr-home .key-controls{flex-wrap:wrap}#scr-home .key-controls input{flex-basis:100%}#scr-home .key-controls button{width:100%}}
+@media(prefers-reduced-motion:reduce){#scr-home .home-extras>.m-key,#scr-home .home-extras>.m-dex,#scr-home .home-extras button,#scr-home .m-key summary::after,#scr-home .m-key summary .symbol,#scr-home #discoveries .recent-thumb{animation:none;transition:none}}
