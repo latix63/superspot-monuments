@@ -531,7 +531,7 @@ function typeText(el,text,animate){
  let n=0;el.textContent='';el.classList.add('typing');
  const done=()=>{clearInterval(typeTimer);el.textContent=text;el.classList.remove('typing');el.onclick=null;};
  el.onclick=done;
- typeTimer=setInterval(()=>{n+=2;el.textContent=text.slice(0,n);if(n%6===0)sfx('key');if(n>=text.length)done();},16);
+ typeTimer=setInterval(()=>{n+=1;el.textContent=text.slice(0,n);if(n%3===0)sfx('key');if(n>=text.length)done();},34);
 }
 function casePhoto(){
  const p=caseState(),img=$('#case-photo');
@@ -589,7 +589,7 @@ function chooseCase(key){
   if(p.stage===3){p.idAt=elapsed();S.shownHints=0;$('#hud-name').textContent=mText(S.m,'name');$('#hud-city').textContent=mText(S.m,'city');$('#hud-flag').hidden=false;$('#hints').hidden=false;renderHints();}
   chapterCard(p.stage);
   if(p.stage===1)selectCaseProof(1);
-  if(p.stage===2){selectCaseProof(2);setTimeout(()=>{if($('#case-dialog').open)$('#case-dialog').close();toast('Suis le signal du témoin dans la rue et interroge-le.',4500);},2300);}
+  if(p.stage===2){selectCaseProof(2);setTimeout(async()=>{if($('#case-dialog').open)$('#case-dialog').close();if(!caseState().called)await witnessCall();updateAmbient();updateCaseEncounter();toast('Le cercle doré de ton plan : le témoin est quelque part dedans.',5000);},4600);}
  }else{
   p.wrong++;p.lockedUntil=Date.now()+20000;(p.struck[p.stage]=p.struck[p.stage]||[]).push(key);
   caseStamp(false,'FAUSSE PISTE');caseLog('Fausse piste : '+label+' (+'+CASES.ERROR_MS/1000+' s).');
@@ -602,38 +602,25 @@ function openCaseBoard(){
  renderCase();
  if(!$('#case-dialog').open){$('#case-dialog').showModal();selectCaseProof(caseState().selected||0);$('#case-board').scrollTop=0;const book=$('#case-book');book.classList.remove('book-arrival');void book.offsetWidth;book.classList.add('book-arrival');if(!caseState().opened){caseState().opened=1;chapterCard(caseState().stage);}}
 }
-// Point de rencontre choisi dans le graphe réel des panoramas, transmis par l'hôte.
-// On marche de panorama en panorama en s'éloignant du départ jusqu'à 220 m au moins,
-// pour que le témoin se mérite (un panorama Google fait environ 10 m).
-const WITNESS_MIN_M=420,WITNESS_HOPS=90;
-async function prepareCaseWitness(spawn){
+// Point de rencontre tiré à 1 à 1,6 km du départ (et à plus de 400 m du monument),
+// accroché au panorama Street View le plus proche. Calculé par l'hôte et transmis.
+async function prepareCaseWitness(spawn,m){
  if(spawn.witness)return spawn.witness;
- const origin={lat:spawn.lat,lng:spawn.lng};
- let current=spawn.pano,best=null,heading=spawn.h||0;const visited=new Set([current]);
- for(let hop=0;hop<WITNESS_HOPS;hop++){
-  let data;
-  try{data=(await S.sv.getPanorama({pano:current})).data;}catch(e){break;}
-  if(!data?.location?.latLng)break;
-  const pos={pano:data.location.pano,lat:data.location.latLng.lat(),lng:data.location.latLng.lng()};
-  if(!Number.isFinite(origin.lat)){origin.lat=pos.lat;origin.lng=pos.lng;}
-  const dist=MON.distance(origin,pos);
-  if(hop>0&&(!best||dist>best.d))best={...pos,d:dist};
-  if(dist>=WITNESS_MIN_M)break;
-  // Lien qui éloigne le plus du départ, en gardant à peu près la même direction (pas de demi-tour)
-  const links=(data.links||[]).filter(l=>l.pano&&!visited.has(l.pano));
-  if(!links.length)break;
-  const turn=l=>Math.abs(((l.heading??heading)-heading+540)%360-180);
-  links.sort((a,b)=>turn(a)-turn(b)||String(a.pano).localeCompare(String(b.pano)));
-  // Le plus souvent tout droit, parfois on tourne à un carrefour : le témoin n'est pas au bout de la rue
-  const ahead=links.filter(l=>turn(l)<100),side=ahead.filter(l=>turn(l)>=35);
-  const next=(side.length&&hop>3&&Math.random()<.35?side[Math.floor(Math.random()*side.length)]:ahead[0])||links[0];
-  heading=next.heading??heading;current=next.pano;visited.add(current);
+ const src=google.maps.StreetViewSource;
+ for(let i=0;i<14;i++){
+  const target=MON.destination(spawn,Math.random()*360,1000+Math.random()*600);
+  try{
+   const {data}=await S.sv.getPanorama({location:target,radius:i<8?150:400,sources:[src.OUTDOOR||src.GOOGLE],preference:google.maps.StreetViewPreference.NEAREST});
+   const loc=data?.location;if(!loc?.pano||!(data.links&&data.links.length))continue;
+   const pos={pano:loc.pano,lat:+loc.latLng.lat().toFixed(6),lng:+loc.latLng.lng().toFixed(6)};
+   const d=MON.distance(spawn,pos);if(d<850||d>2000||(m&&MON.distance(pos,m)<400))continue;
+   spawn.witness=pos;return pos;
+  }catch(e){if(!String((e&&(e.code||e.status))||e).includes('ZERO_RESULTS'))throw e;}
  }
- if(!best)throw Error('Aucun point de rencontre relié au départ. Relance le dossier.');
- spawn.witness={pano:best.pano,lat:best.lat,lng:best.lng};return spawn.witness;
+ throw Error('Aucun témoin trouvé dans le quartier. Relance le dossier.');
 }
 function caseEncounterInfo(){
- if(!caseActive()||!S.startAt||S.over||caseState().stage!==2||caseState().photo||!S.spawn?.witness||!S.pano)return null;
+ if(!caseActive()||!S.startAt||S.over||caseState().stage!==2||caseState().photo||!caseState().called||!S.spawn?.witness||!S.pano)return null;
  const pos=panoPos(),target=S.spawn.witness;if(!pos)return null;
  const distance=MON.distance(pos,target),heading=S.pano.getPov().heading||0;
  const delta=distance<4?0:(MON.bearing(pos,target)-heading+540)%360-180;
@@ -643,19 +630,20 @@ function caseEncounterReady(){
  const info=caseEncounterInfo();return !!info&&info.distance<=25&&(info.distance<4||Math.abs(info.delta)<=info.half);
 }
 // Signal « chaud / froid » : ni distance exacte ni flèche tant qu'on n'est pas tout près
-const WARMTH=[[40,'Brûlant','burning'],[90,'Chaud','hot'],[180,'Tiède','warm'],[320,'Froid','cold'],[Infinity,'Glacial','icy']];
+const WARMTH=[[60,'Brûlant','burning'],[200,'Chaud','hot'],[450,'Tiède','warm'],[900,'Froid','cold'],[Infinity,'Glacial','icy']];
 function updateCaseEncounter(){
  const info=caseEncounterInfo(),signal=$('#case-street-signal'),marker=$('#case-encounter');
- signal.hidden=!info;marker.hidden=!info||info.distance>35||Math.abs(info.delta)>info.half;
- $('#scr-game').classList.toggle('case-noir',caseActive()&&caseState().stage===2);
+ signal.hidden=!info;marker.hidden=!info||info.distance>40||Math.abs(info.delta)>info.half;
+ $('#scr-game').classList.toggle('case-noir',caseActive()&&caseState().stage===2&&!caseState().photo);
+ updateWitnessZone();
  if(!info)return;
  const w=WARMTH.find(([max])=>info.distance<max),prev=S.lastWarm;
  let trend='';
- if(prev!=null&&Math.abs(info.distance-prev)>=8){trend=info.distance<prev?'▲ ça se réchauffe':'▼ ça se refroidit';S.lastWarm=info.distance;S.warmTrend=trend;}
+ if(prev!=null&&Math.abs(info.distance-prev)>=25){trend=info.distance<prev?'▲ ça se réchauffe':'▼ ça se refroidit';S.lastWarm=info.distance;S.warmTrend=trend;}
  else if(prev==null)S.lastWarm=info.distance;
  signal.dataset.warm=w[2];
  $('#case-street-distance').textContent=curCase().witness.name+' · '+w[1]+(S.warmTrend?' · '+S.warmTrend:'');
- const arrow=$('#case-street-arrow');arrow.hidden=info.distance>40;
+ const arrow=$('#case-street-arrow');arrow.hidden=info.distance>60;
  arrow.style.transform='rotate('+info.delta+'deg)';
  if(!marker.hidden&&!S.bellRung){S.bellRung=1;sfx('bell');}
  if(marker.hidden)S.bellRung=0;
@@ -708,7 +696,7 @@ function caseReport(found){
  if(!found){box.innerHTML=`<div class="case-report"><span class="report-stamp ko">NON RÉSOLU</span><h3>Dossier ${esc(c.no)}</h3><p>${p.stage}/3 déductions · ${p.wrong} fausse(s) piste(s)</p></div>`;return null;}
  const total=found.ms+pen,g=CASES.grade(total);
  const all=caseSolved(),prev=all[c.id],entry={letter:g.letter,title:g.title,ms:total};
- all[c.id]=CASES.betterGrade(prev,entry);store.set(CASES_KEY,all);renderCaseHome();
+ all[c.id]=CASES.betterGrade(prev,entry);store.set(CASES_KEY,all);renderCaseHome();caseNewspaper(found,total,g);
  const n=Object.keys(all).filter(k=>CASES.byCase(k)).length;
  box.innerHTML=`<div class="case-report"><span class="report-stamp">AFFAIRE CLASSÉE</span><h3>Rapport · Dossier ${esc(c.no)}</h3>
   <dl><dt>Temps sur le terrain</dt><dd>${MON.fmtClock(found.ms)}</dd><dt>Fausses pistes</dt><dd>${p.wrong} × ${CASES.ERROR_MS/1000} s</dd><dt>Loupes utilisées</dt><dd>${p.decoded.length} × ${CASES.LOUPE_MS/1000} s</dd><dt>Temps retenu</dt><dd><b>${MON.fmtClock(total)}</b></dd></dl>
@@ -886,7 +874,112 @@ function sfx(name){
  if(name==='shutter'){sfxNoise(a,.05,{freq:4000,q:.7,gain:.2});sfxNoise(a,.06,{freq:2500,q:.7,gain:.15});}
 }
 function renderSfxBtn(){const b=$('#case-sound');if(b){b.textContent=SFX.on?'🔊':'🔇';b.setAttribute('aria-pressed',String(SFX.on));b.title=SFX.on?'Couper le son':'Activer le son';}}
-function toggleSfx(){SFX.on=!SFX.on;localStorage.setItem(SFX_KEY,SFX.on?'1':'0');renderSfxBtn();if(SFX.on)sfx('page');}
+function toggleSfx(){SFX.on=!SFX.on;localStorage.setItem(SFX_KEY,SFX.on?'1':'0');renderSfxBtn();if(SFX.on)sfx('page');updateAmbient();}
+// =====================================================================
+//  Enquête v38 : ouverture cinéma, appel du témoin, ambiance sonore, une de journal
+// =====================================================================
+// ---------- ambiance continue : pluie au bureau, rumeur de la ville dans la rue ----------
+const AMB={name:null,nodes:[],timer:0};
+function ambLoop(a,{lp=6000,hp=200,gain=.04,brown=false}){
+ const len=a.sampleRate*3,buf=a.createBuffer(1,len,a.sampleRate),d=buf.getChannelData(0);
+ let last=0;for(let i=0;i<len;i++){const w=Math.random()*2-1;if(brown){last=(last+.02*w)/1.02;d[i]=last*3.5;}else d[i]=w;}
+ const src=a.createBufferSource(),h=a.createBiquadFilter(),l=a.createBiquadFilter(),g=a.createGain();
+ src.buffer=buf;src.loop=true;h.type='highpass';h.frequency.value=hp;l.type='lowpass';l.frequency.value=lp;
+ g.gain.setValueAtTime(0,a.currentTime);g.gain.linearRampToValueAtTime(gain,a.currentTime+2.5);
+ src.connect(h).connect(l).connect(g).connect(a.destination);src.start();
+ return {src,g};
+}
+function ambient(name){
+ if(!SFX.on)name=null;
+ if(AMB.name===name)return;
+ const a=name?sfxCtx():SFX.ctx;
+ AMB.nodes.forEach(n=>{try{n.g.gain.cancelScheduledValues(a.currentTime);n.g.gain.linearRampToValueAtTime(0,a.currentTime+1.5);n.src.stop(a.currentTime+1.6);}catch(e){}});
+ AMB.nodes=[];clearInterval(AMB.timer);AMB.name=name;
+ if(!name||!a)return;
+ if(name==='rain'){
+  AMB.nodes.push(ambLoop(a,{hp:900,lp:7000,gain:.035}),ambLoop(a,{hp:120,lp:600,gain:.03,brown:true}));
+  AMB.timer=setInterval(()=>{if(Math.random()<.35){sfxNoise(a,2.8,{freq:140,q:.4,gain:.22,type:'lowpass'});}},9000);
+ }
+ if(name==='city'){
+  AMB.nodes.push(ambLoop(a,{hp:40,lp:500,gain:.06,brown:true}),ambLoop(a,{hp:1500,lp:4000,gain:.006}));
+  AMB.timer=setInterval(()=>{const r=Math.random();if(r<.18){sfxTone(a,415,.35,{gain:.025,type:'square'});sfxTone(a,330,.4,{gain:.02,type:'square',delay:.38});}else if(r<.3)sfx('bell');},7000);
+ }
+}
+function updateAmbient(){
+ if(!caseActive()||S.over||document.body.dataset.screen!=='scr-game'){ambient(null);return;}
+ const p=caseState();
+ if($('#case-cold')?.classList.contains('on')||$('#case-dialog').open||!S.startAt||p.stage<2)ambient('rain');
+ else ambient('city');
+}
+// ---------- ouverture : nuit, pluie, lampe, enveloppe à décacheter ----------
+function coldOpen(){
+ return new Promise(resolve=>{
+  const c=curCase(),el=$('#case-cold');
+  const lines=['23 h 47.','Bureau des enquêtes, troisième étage.','Il pleut depuis trois jours.','Quelqu’un vient de glisser une enveloppe sous la porte.'];
+  el.innerHTML=`<div class="cold-rain"></div><div class="cold-lamp"></div><div class="cold-lines">${lines.map((l,i)=>`<p style="--d:${1+i*2.4}s">${esc(l)}</p>`).join('')}</div>
+   <div class="cold-env" style="--d:${lines.length*2.4+1.2}s"><div class="env-back"></div><div class="env-letter"><small>DOSSIER ${esc(c.no)}</small><b>CONFIDENTIEL</b></div><div class="env-front"></div><div class="env-flap"></div>
+   <button type="button" class="env-seal" aria-label="Maintenir pour briser le sceau"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="seal-ring" cx="50" cy="50" r="46"/></svg><span>${esc(c.no)}</span></button></div>
+   <p class="cold-cta" style="--d:${lines.length*2.4+2.6}s">Maintiens le sceau pour le briser</p>
+   <button type="button" class="cold-skip">Passer ›</button>`;
+  el.classList.add('on');el.hidden=false;updateAmbient();
+  const seal=el.querySelector('.env-seal');let hold=0,raf=0,t0=0;
+  const finish=()=>{if(el.dataset.done)return;el.dataset.done='1';cancelAnimationFrame(raf);
+   el.classList.add('opened');
+   setTimeout(()=>{el.classList.add('fade');},1900);
+   setTimeout(()=>{el.classList.remove('on','opened','fade');el.hidden=true;el.innerHTML='';delete el.dataset.done;caseState().coldDone=1;saveAll();resolve();},3200);};
+  const crack=()=>{const a=sfxCtx();if(a){sfxNoise(a,.18,{freq:1800,q:2,gain:.3});sfxNoise(a,.5,{freq:500,q:.7,gain:.15});}finish();};
+  const step=()=>{hold=Math.min(1,(performance.now()-t0)/1300);seal.style.setProperty('--hold',hold);if(hold>=1)crack();else raf=requestAnimationFrame(step);};
+  seal.addEventListener('pointerdown',e=>{e.preventDefault();sfxCtx();t0=performance.now();raf=requestAnimationFrame(step);seal.setPointerCapture?.(e.pointerId);});
+  const stop=()=>{cancelAnimationFrame(raf);if(hold<1){hold=0;seal.style.setProperty('--hold',0);}};
+  seal.addEventListener('pointerup',stop);seal.addEventListener('pointercancel',stop);
+  seal.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' ')crack();});
+  el.querySelector('.cold-skip').onclick=finish;
+ });
+}
+// ---------- l'appel du témoin, avant de descendre dans la rue ----------
+function witnessCall(){
+ return new Promise(resolve=>{
+  const c=curCase(),w=c.witness,el=$('#case-phone');
+  const lines=[w.hello,'Je ne peux pas parler longtemps. J’ai une photo de l’endroit que vous cherchez.','Je suis quelque part dans le cercle que je viens de tracer sur votre plan. Loin d’ici, plus d’un kilomètre.','Cherchez quelqu’un avec un chapeau sombre et un appareil photo. Quand vous serez près de moi, vous le sentirez. Faites vite.'];
+  el.innerHTML=`<div class="phone-wrap"><svg class="phone-svg" viewBox="0 0 200 170" aria-hidden="true"><path d="M30 60Q100 10 170 60L160 80Q100 50 40 80Z" fill="#1d1a17" stroke="#c9a35a" stroke-width="2"/><rect x="40" y="78" width="120" height="80" rx="14" fill="#2a2420" stroke="#c9a35a" stroke-width="2"/><circle cx="100" cy="118" r="30" fill="#151210" stroke="#c9a35a" stroke-width="2"/>${[0,1,2,3,4,5,6,7,8,9].map(i=>{const a=(i*30-120)*Math.PI/180;return `<circle cx="${100+21*Math.cos(a)}" cy="${118+21*Math.sin(a)}" r="4.5" fill="#3a322b" stroke="#c9a35a" stroke-width="1"/>`;}).join('')}<circle cx="100" cy="118" r="8" fill="#c9a35a"/></svg>
+   <p class="phone-who">Appel entrant · numéro masqué</p><div class="phone-sub" aria-live="polite"></div>
+   <div class="phone-actions"><button type="button" class="m-btn primary phone-pick">Décrocher</button><button type="button" class="m-btn phone-next" hidden>Suite</button><button type="button" class="m-btn primary phone-hang" hidden>Raccrocher et descendre dans la rue</button></div></div>`;
+  el.hidden=false;el.classList.add('ringing');
+  const a=sfxCtx();const ring=()=>{if(!a)return;for(let k=0;k<2;k++){sfxTone(a,440,.35,{gain:.07,type:'square',delay:k*.45});sfxTone(a,480,.35,{gain:.05,type:'square',delay:k*.45});}};
+  ring();const rt=setInterval(ring,2600);
+  let i=-1;const sub=el.querySelector('.phone-sub'),next=el.querySelector('.phone-next'),hang=el.querySelector('.phone-hang');
+  const say=()=>{i++;sub.innerHTML=`<b>${esc(w.name)}</b><span></span>`;typeText(sub.querySelector('span'),'« '+lines[i]+' »',true);next.hidden=i>=lines.length-1;hang.hidden=!next.hidden;};
+  el.querySelector('.phone-pick').onclick=e=>{clearInterval(rt);el.classList.remove('ringing');el.classList.add('talking');e.target.hidden=true;el.querySelector('.phone-who').textContent='En ligne · '+w.name;if(a)sfxNoise(a,.08,{freq:900,q:2,gain:.2});setTimeout(say,500);caseLog('Appel de '+w.name+' : il t’attend dans la zone entourée sur ton plan.');};
+  next.onclick=say;
+  hang.onclick=()=>{if(a){sfxNoise(a,.1,{freq:700,q:2,gain:.2});sfxTone(a,425,.6,{gain:.04,delay:.3});}el.classList.add('fade');setTimeout(()=>{el.hidden=true;el.className='case-phone';el.innerHTML='';caseState().called=1;saveAll();resolve();},900);};
+ });
+}
+// ---------- zone du témoin sur la mini-carte ----------
+function updateWitnessZone(){
+ const p=caseActive()?caseState():null,on=!!p&&p.stage===2&&!p.photo&&!!S.spawn?.witness&&!!S.map&&!!window.google&&!!p.called;
+ if(!on){if(S.witnessZone){S.witnessZone.setMap(null);S.witnessZone=null;}return;}
+ if(S.witnessZone)return;
+ const w=S.spawn.witness,rnd=seeded('w'+w.pano),center=MON.destination(w,rnd()*360,60+rnd()*160);
+ S.witnessZone=new google.maps.Circle({map:S.map,center,radius:320,strokeColor:'#ffc43d',strokeOpacity:.9,strokeWeight:2,fillColor:'#ffc43d',fillOpacity:.1,clickable:false});
+}
+// ---------- la une du journal ----------
+function caseNewspaper(found,total,g){
+ if(S.newsShown===S.m.id+':'+(S.duel?S.duel.round:'s'))return;
+ S.newsShown=S.m.id+':'+(S.duel?S.duel.round:'s');
+ const c=curCase(),m=S.m,el=$('#case-news'),d=new Date();
+ const date=d.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+ el.innerHTML=`<article class="news"><header><small>ÉDITION SPÉCIALE · ${esc(date)}</small><h1>LE PETIT ENQUÊTEUR</h1><small>Prix : 2 sous · Dossier n°${esc(c.no)}</small></header>
+  <h2>AFFAIRE CLASSÉE À ${esc(mText(m,'city').toUpperCase())} : LE MYSTÈRE « ${esc(mText(m,'name').toUpperCase())} » EST RÉSOLU</h2>
+  <p class="news-lead">L’inspecteur ${esc(S.name||'anonyme')} a résolu le dossier n°${esc(c.no)} en ${MON.fmtClock(total)}, pénalités comprises. Grade décerné : <b>${esc(g.title)}</b>.</p>
+  <div class="news-cols"><figure><img src="${esc(staticUrl(found.shot))}" alt="" referrerpolicy="no-referrer"><figcaption>La preuve photographique, prise sur place par l’inspecteur.</figcaption></figure>
+  <p>${esc(c.intro)}</p><p>Interrogé dans la rue, ${esc(c.witness.name)} (${esc(c.witness.role.toLowerCase())}) a fini par remettre un cliché décisif. ${esc(mText(m,'story'))}</p>
+  <p class="news-quote">« ${esc(c.witness.give)} »</p></div>
+  <span class="news-stamp">CLASSÉ</span><button type="button" class="m-btn primary news-close">Lire le rapport</button></article>`;
+ el.hidden=false;el.classList.remove('out');void el.offsetWidth;el.classList.add('in');
+ const a=sfxCtx();if(a){sfxNoise(a,1.6,{freq:300,q:.5,gain:.12,type:'lowpass'});setTimeout(()=>sfx('stamp'),2300);}
+ const close=()=>{el.classList.add('out');setTimeout(()=>{el.hidden=true;el.classList.remove('in','out');el.innerHTML='';},700);};
+ el.querySelector('.news-close').onclick=close;
+}
 function initCase(){
  renderCaseHome();
  $('#btn-case-solo').onclick=()=>{if(checkIdentity())startSolo($('#solo-diff').value,true);};
@@ -1187,7 +1280,7 @@ async function openRound({ m, spawn, pic = null, path = null, startAt, asked = 0
   loading(true, tr('Arrivée sur place…'));
   await loadMaps(S.key);
   initPano();
-  if(caseActive()&&!spawn.witness&&!caseState().photo)await prepareCaseWitness(spawn);
+  if(caseActive()&&!spawn.witness&&!caseState().photo)await prepareCaseWitness(spawn,m);
   S.pano.setPano(view && view.p ? view.p : spawn.pano);
   S.pano.setPov({ heading: view ? view.h : spawn.h, pitch: view ? view.t || 0 : 0 });
   S.pano.setZoom(view && view.z ? view.z : 1);
@@ -1210,6 +1303,7 @@ async function openRound({ m, spawn, pic = null, path = null, startAt, asked = 0
   loading(false);
   if (!startAt) showIntro(true); // le chrono ne part qu'à la fermeture de l'intro
   else if(caseActive()&&caseState().stage<2)openCaseBoard();
+  else if(caseActive()&&caseState().stage===2&&!caseState().called&&!caseState().photo)witnessCall().then(()=>{updateAmbient();updateCaseEncounter();});
   clearInterval(S.tick);
   S.tick = setInterval(tickRound, 500);
   tickRound();
@@ -1225,6 +1319,7 @@ function showIntro(first) {
     $('#intro-hint').textContent='Déduis le pays, puis la ville, interroge le témoin et identifie le monument. Chaque fausse piste coûte 45 s, chaque coup de loupe 30 s.';
     $('#intro-photo').hidden=true;$('#intro-credit').hidden=true;
     $('#intro-tag').textContent='ENQUÊTE · '+(S.duel?'DUEL':'SOLO');
+    if(!caseState().coldDone){coldOpen().then(()=>showIntro(first));return;}
     $('#intro').classList.add('cinema');$('#intro').hidden=false;renderIntroWait();typeText($('#intro-story'),curCase().intro,true);return;
   }
   $('#intro').classList.remove('cinema');
@@ -1284,7 +1379,7 @@ const hintScale = () => (caseActive() ? CASE_HINT_SCALE : 1);
 function tickRound() {
   if (document.body.dataset.screen !== 'scr-game' || S.over) return;
   if (S.duel) renderOpp();
-  updateCaseEncounter();
+  updateCaseEncounter();updateAmbient();
   if(caseActive()&&$('#case-dialog').open){if(S.duel)$('#case-opp').textContent='Adversaire : '+(S.duel.opp.investigationProgress?.stage||0)+'/3 déductions';caseLockTick();}
   const el = elapsed();
   $('#hud-clock').textContent = MON.fmtClock(el);
@@ -1402,7 +1497,7 @@ function roundTimeout() {
   if (S.over) return;
   if (S.duel) { S.duel.timeout[S.duel.round] = true; endDuelRound(); } else soloEnd(null);
 }
-function stopRound() { if($('#case-street-dialog').open)$('#case-street-dialog').close(); if($('#case-dialog').open)$('#case-dialog').close(); S.over = true; clearInterval(S.tick); $('#intro').hidden = true; }
+function stopRound() { ambient(null); if(S.witnessZone){S.witnessZone.setMap(null);S.witnessZone=null;} if($('#case-street-dialog').open)$('#case-street-dialog').close(); if($('#case-dialog').open)$('#case-dialog').close(); S.over = true; clearInterval(S.tick); $('#intro').hidden = true; }
 function quitGame() {
   if (S.duel) {
     // Adversaire parti ou injoignable : on sort tout de suite, sans question.
@@ -1482,7 +1577,7 @@ async function startSolo(diff, investigation=false) {
     store.set(RECENT_KEY, [id, ...recent].slice(0, Math.floor(officialPool().length / 2)));
     const m = byId(id);
     const [spawn, pic] = await Promise.all([findSpawn(m, diff), findMonumentView(m)]);
-    if(investigation)await prepareCaseWitness(spawn);
+    if(investigation)await prepareCaseWitness(spawn,m);
     await openRound({ m, spawn, pic, startAt: 0, tag: tr('Solo') });
     saveAll();
   } catch (e) { homeError(e.message || String(e)); }
@@ -1739,7 +1834,7 @@ async function hostPrepareRound(r) {
     }
     const m = byId(d.order[r - 1]);
     const [spawn, pic] = await Promise.all([findSpawn(m, d.cfg.diff), findMonumentView(m)]);
-    if(d.cfg.investigation)await prepareCaseWitness(spawn);
+    if(d.cfg.investigation)await prepareCaseWitness(spawn,m);
     d.rounds[r - 1] = { m: m.id, spawn, pic };
     d.launching = false;
     await playDuelRound(r);
