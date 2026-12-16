@@ -1206,7 +1206,7 @@ function huntPhotoSrc(){
 }
 function rewardText(){
  const r=huntRewards();
- if(r===1)return 'la photo du monument (indice n°1)';
+ if(r===1)return 'la photo du monument (indice n°1, en haut à gauche)';
  const h=shownHintList().at(-1);
  if(!h||r>MON.HINTS.length+1)return '';
  return h.type==='text'?'« '+mText(S.m,'hints')[h.i]+' »':h.type==='distance'?'la distance jusqu’au monument':h.type==='compass'?'la direction du monument sur la boussole':'la zone du monument sur ta carte';
@@ -1387,7 +1387,7 @@ function initHome() {
   setInterval(saveAll, 2000);
 }
 function goHome() {
-  S.huntRoundToken=null;S.huntSearch=null;$('#hunt-photo-wrap').hidden=true;
+  S.huntRoundToken=null;S.huntSearch=null;
   $('#hint-photo-wrap').hidden=true; S.targetPreview=null;
   if($('#case-street-dialog').open)$('#case-street-dialog').close();
   if($('#case-dialog').open)$('#case-dialog').close();
@@ -1716,9 +1716,7 @@ function tickRound() {
 }
 // Une seule recherche d'image par manche, aucune révélation avant déblocage.
 function renderTargetPreview() {
-  const wrap=$(huntActive()?'#hunt-photo-wrap':'#hint-photo-wrap'), img=$('#hint-photo');
-  const other=$(huntActive()?'#hint-photo-wrap':'#hunt-photo-wrap');other.hidden=true;
-  const btn=$('#hint-photo-btn');if(btn.parentElement!==wrap)wrap.append(btn);
+  const wrap=$('#hint-photo-wrap'), img=$('#hint-photo');
   const allowed=!!S.m&&!S.over&&document.body.dataset.screen==='scr-game'&&(!caseActive()||caseState().stage>=3)&&huntPhotoOn();
   if(!allowed){wrap.hidden=true;return;}
   const state=S.targetPreview;
@@ -1738,6 +1736,7 @@ function renderHints() {
   renderTargetPreview();
   if(caseActive()&&caseState().stage<3){$('#hint-list').replaceChildren();$('#compass-target').hidden=true;return;}
   const n = hintCount();
+  $('#hint-list').start=huntActive()?2:1;
   renderMission(); S.shownHints = n;
   const pos = panoPos();
   const shown = shownHintList();
@@ -1748,7 +1747,7 @@ function renderHints() {
     return `<li class="live">${esc(tr('Le monument est dans le cercle rouge de la carte.'))}</li>`;
   });
   $('#hint-list').innerHTML = items.join('')+(huntActive()?MON.HINTS.slice(n).map(()=>`<li class="locked-hint" aria-label="Indice verrouillé"><span aria-hidden="true">Indice mystérieux à découvrir</span> 🔒</li>`).join(''):'');
-  $('#hunt-photo-index').hidden=!huntActive();$('#hunt-photo-lock').hidden=huntPhotoOn();
+  $('#hunt-photo-index').hidden=!huntActive();$('#hunt-photo-lock').hidden=huntPhotoOn();$('#hunt-photo-unlocked').hidden=!huntPhotoOn();
   renderHuntControls();
   const compass = shown.some((h) => h.type === 'compass');
   $('#compass-target').hidden = !compass;
@@ -1844,7 +1843,7 @@ function roundTimeout() {
   if (S.over) return;
   if (S.duel) { S.duel.timeout[S.duel.round] = true; endDuelRound(); } else soloEnd(null);
 }
-function stopRound() { S.huntRoundToken=null;S.huntSearch=null;$('#hunt-photo-wrap').hidden=true; $('#hunt-active-popup').hidden=true;clearTimeout(S.huntActiveT); $('#hint-photo-wrap').hidden=true; S.targetPreview=null; $('#hunt-mission').hidden=true;$('#hunt-pop').hidden=true; ambient(null); if(S.witnessZone){S.witnessZone.setMap(null);S.witnessZone=null;} if($('#case-street-dialog').open)$('#case-street-dialog').close(); if($('#case-dialog').open)$('#case-dialog').close(); S.over = true; clearInterval(S.tick); $('#intro').hidden = true; }
+function stopRound() { S.huntRoundToken=null;S.huntSearch=null; $('#hunt-active-popup').hidden=true;clearTimeout(S.huntActiveT); $('#hint-photo-wrap').hidden=true; S.targetPreview=null; $('#hunt-mission').hidden=true;$('#hunt-pop').hidden=true; ambient(null); if(S.witnessZone){S.witnessZone.setMap(null);S.witnessZone=null;} if($('#case-street-dialog').open)$('#case-street-dialog').close(); if($('#case-dialog').open)$('#case-dialog').close(); S.over = true; clearInterval(S.tick); $('#intro').hidden = true; }
 function quitGame() {
   if (S.duel) {
     // Adversaire parti ou injoignable : on sort tout de suite, sans question.
