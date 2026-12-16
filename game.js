@@ -1114,7 +1114,7 @@ const SOLO_HINT_AT=[60,120,240,360,480,600];
 const SOLO_HINT_SEQ=[0,1,2,4,5];
 function soloHintUnlocked(ms,asked){return Math.min(6,Math.max(SOLO_HINT_AT.filter(t=>ms>=t*1000).length,Number(asked)||0));}
 function soloHintNext(ms,asked){const n=soloHintUnlocked(ms,asked);return n===6?null:Math.max(0,SOLO_HINT_AT[n]*1000-ms);}
-const classicSoloPoints=()=>Math.max(0,5000-250*(S.req||0));
+const classicSoloPoints=()=>Math.max(0,2000-250*(S.req||0));
 function renderHuntControls(){
  const classic=classicSoloHints(),on=huntActive()||classic;
  $('#hunt-points').hidden=!on;$('#hunt-cooldown').hidden=!on;$('#hunt-score-panel').hidden=!on;
