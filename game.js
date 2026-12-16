@@ -224,12 +224,29 @@ function renderCollection() {
     `<p>${esc(tr('Aucun monument pour ces filtres.'))}</p>`;
 }
 
+function recentDiscoveryCard(m,best) {
+  return dexCard(m,best).replace(/(aria-haspopup="dialog">)/,'$1<span class="recent-thumb" aria-hidden="true"><svg viewBox="0 0 32 32" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 13L16 5l12 8H4ZM7 15v10m6-10v10m6-10v10m6-10v10M4 27h24"/></svg><img class="recent-photo" alt="" hidden decoding="async" referrerpolicy="no-referrer"></span>');
+}
+function loadRecentPhotos() {
+  const shots=store.get(DEX_SHOTS_KEY)||{};
+  for(const card of $('#discoveries').querySelectorAll('button[data-monument]')){
+    const m=byId(card.dataset.monument),img=card.querySelector('.recent-photo');
+    if(!m||!img)continue;
+    const fallback=()=>S.key&&shots[m.id]?.pano?staticUrl(shots[m.id]):'';
+    const current=()=>card.isConnected&&card.dataset.monument===m.id;
+    let triedFallback=false;
+    img.onload=()=>{if(current()){img.hidden=false;img.parentElement.classList.add('loaded');}};
+    img.onerror=()=>{if(!current())return;const src=fallback();if(!triedFallback&&src){triedFallback=true;img.src=src;}else{img.hidden=true;img.parentElement.classList.remove('loaded');}};
+    wikiPhoto(m).then(src=>{if(!current())return;if(src)img.src=src;else{const shot=fallback();if(shot){triedFallback=true;img.src=shot;}}});
+  }
+}
 function renderDex() {
   const best = store.get(BEST_KEY) || {};
   // Les records sont insérés à la première découverte. Améliorer un temps ne change pas cet ordre.
   const found = Object.keys(best).reverse().map(byId).filter(m => m && best[m.id]);
-  $('#discoveries').innerHTML = found.slice(0, 3).map(m => dexCard(m, best)).join('') ||
+  $('#discoveries').innerHTML = found.slice(0, 6).map(m => recentDiscoveryCard(m, best)).join('') ||
     `<p>${esc(tr('Photographie ton premier monument pour commencer ta collection.'))}</p>`;
+  loadRecentPhotos();
   $('#dex-count').textContent = $('#dex-total').textContent = `${found.length}/${MONUMENTS.length}`;
   $('#dex-progress').max = MONUMENTS.length;
   $('#dex-progress').value = found.length;
