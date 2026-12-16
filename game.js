@@ -411,42 +411,85 @@ async function startLot(checkAll=false) {
 // Dossier pilote : les documents sont des reconstitutions ludiques, pas des archives originales.
 const CASE_ID='flatiron';
 const CASE_CLUES=[
- {title:'01 · Archives',type:'Extrait reconstitué',text:'1902. Un nouvel immeuble de bureaux s’élève sur une parcelle triangulaire. Son surnom vient d’un objet domestique.'},
- {title:'02 · Télégramme',type:'Message chiffré',text:'Chaque lettre a été décalée de trois rangs. Déchiffre : QHZ BRUN.',decode:'NEW YORK'},
- {title:'03 · Témoignage',type:'Témoin fictif',text:'Le témoin attend près de Madison Square. Demande-lui quel détail de la rue lui a permis de reconnaître le bâtiment.',decode:'La Cinquième Avenue croise Broadway près de la 23e Rue.'},
- {title:'04 · Fiche d’architecte',type:'Document reconstitué',text:'Daniel Burnham. Structure en acier, façade de pierre, silhouette en forme de fer à repasser.'}
+ {title:'01 · Carnet de l’inspecteur',type:'Carnet · page 1',stage:0,text:'Un architecte de Chicago a signé le projet. Le bâtiment se trouve dans une ancienne colonie devenue indépendante en 1776.'},
+ {title:'02 · Télégramme scellé',type:'Télégramme · page 2',stage:1,text:'Chaque lettre a été décalée de trois rangs. Reviens de trois lettres dans l’alphabet : QHZ BRUN.',decode:'NEW YORK'},
+ {title:'03 · Le photographe',type:'Entretien · page 3',stage:2,text:'Un photographe attend dans le bureau. Il détient un cliché du lieu recherché.'},
+ {title:'04 · Dossier d’architecte',type:'Archives · page 4',stage:2,text:'1902. Daniel Burnham. Une parcelle triangulaire, une ossature en acier, un surnom inspiré d’un objet domestique.'}
 ];
 const caseActive=()=>S.mode==='solo'?!!S.solo?.investigation:S.mode==='duel'&&!!S.duel?.cfg.investigation;
 const normalizeCase=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
-const caseAnswers=[['etatsunis','usa','us','unitedstates','unitedstatesofamerica','amerique','etatsunisdamerique'],['newyork','newyorkcity','nyc','manhattan'],['flatiron','flatironbuilding','immeubleflatiron','fullerbuilding']];
-function newCase(){return {seen:[],decoded:[],stage:0,wrong:0,lockedUntil:0,notes:''};}
+const caseAnswers=[['etatsunis','usa','us','unitedstates','unitedstatesofamerica','etatsunisdamerique'],['newyork','newyorkcity','nyc'],['flatiron','flatironbuilding','immeubleflatiron','fullerbuilding']];
+function newCase(){return {seen:[],decoded:[],stage:0,wrong:0,lockedUntil:0,notes:'',witness:0,photo:false,selected:0};}
 function caseState(){if(!S.caseData)S.caseData=newCase();return S.caseData;}
 function caseProgress(){return caseActive()?{stage:caseState().stage,proofs:caseState().seen.length}:null;}
 function caseChanged(){renderCase();saveAll();if(S.duel)sendState(true);}
+function caseScene(){
+ const active=caseActive(),stage=active?caseState().stage:3;
+ const screen=$('#scr-game');
+ screen.dataset.casePhase=active?String(stage):'classic';
+ $('#case-city-map').hidden=!active||stage!==1;
+ $('#case-close').hidden=active&&stage<2;
+ $('#case-close').setAttribute('aria-label','Revenir dans la rue');
+ $('#hud-flag').hidden=active&&stage<2;
+ if(active&&stage<3){
+  $('#hud-name').textContent='Dossier 001';
+  $('#hud-city').textContent=stage===2?'New York · lieu inconnu':stage===1?'États-Unis · ville inconnue':'Destination inconnue';
+ }
+ if(active&&stage>=2&&S.map&&window.google) {
+  requestAnimationFrame(()=>{google.maps.event.trigger(S.map,'resize');});
+ }
+}
 function renderCase(){
  const p=caseState(), root=$('#case-board');
  $('#case-progress').textContent=p.stage+'/3 déductions · '+p.seen.length+'/4 preuves';
  $('#case-penalty').textContent=p.wrong+' erreur(s) · '+(p.wrong*10)+' s de blocage cumulées';
- $('#case-files').querySelectorAll('[data-proof]').forEach((b,i)=>{b.setAttribute('aria-pressed',String(p.seen.includes(i)));b.textContent=CASE_CLUES[i].title+(p.seen.includes(i)?' ✓':'');});
+ $('#case-chapter').textContent=['CHAPITRE I — LE PAYS','CHAPITRE II — LA VILLE','CHAPITRE III — LE TÉMOIN','CHAPITRE IV — LA PREUVE'][p.stage];
+ $('#case-steps').querySelectorAll('span').forEach((b,i)=>{b.classList.toggle('done',i<p.stage);b.classList.toggle('current',i===p.stage);});
+ $('#case-files').querySelectorAll('[data-proof]').forEach((b,i)=>{b.disabled=CASE_CLUES[i].stage>p.stage;b.setAttribute('aria-pressed',String(p.selected===i));b.textContent=(b.disabled?'🔒 ':'')+CASE_CLUES[i].title+(p.seen.includes(i)?' ✓':'');});
  const step=['Pays recherché','Ville recherchée','Nom du monument'][p.stage];
  $('#case-answer-label').textContent=step||'Identité confirmée';
  $('#case-form').hidden=p.stage>=3;
- $('#case-done').hidden=p.stage<3;
+ $('#case-done').hidden=p.stage<2;
+ $('#case-done').textContent=p.stage===2?'Explorer la ville · poursuivre l’enquête':'Identité confirmée · rapporter la photo';
  $('#case-answer').disabled=p.stage>=3||Date.now()<p.lockedUntil;
  $('#case-submit').disabled=$('#case-answer').disabled;
  $('#case-notes').value=p.notes;
  root.hidden=!caseActive();
+ $('#case-opp').hidden=!S.duel;
+ if(S.duel)$('#case-opp').textContent='Adversaire : '+(S.duel.opp.investigationProgress?.stage||0)+'/3 déductions';
+ caseScene();
+}
+function casePhoto(){
+ const p=caseState(),img=$('#case-photo');
+ img.hidden=!p.photo||p.selected!==2;
+ $('#case-photo-credit').hidden=img.hidden;
+ if(img.hidden)return;
+ const m=S.m;
+ if(img.dataset.case!==m.id){
+  img.dataset.case=m.id;img.removeAttribute('src');
+  wikiPhoto(m).then(src=>{
+   if(!caseActive()||S.m!==m||!caseState().photo)return;
+   if(src){img.src=src;$('#case-photo-credit').textContent='Photo : Wikipédia';}
+   else if(S.pic){img.src=staticUrl(S.pic);$('#case-photo-credit').textContent='Photo : Google Street View';}
+   else $('#case-photo-credit').textContent='Photographie indisponible.';
+  });
+ }
 }
 function selectCaseProof(i){
- const p=caseState(),clue=CASE_CLUES[i];if(!clue)return;
+ const p=caseState(),clue=CASE_CLUES[i];if(!clue||clue.stage>p.stage)return;
+ p.selected=i;
  if(!p.seen.includes(i))p.seen.push(i);
+ const paper=$('#case-paper');paper.classList.remove('turn-page');void paper.offsetWidth;paper.classList.add('turn-page');
  $('#case-proof-title').textContent=clue.type;
  $('#case-proof-text').textContent=clue.text;
- $('#case-decode').hidden=!clue.decode||p.decoded.includes(i);
+ $('#case-decode').hidden=i!==1||p.decoded.includes(i);
  $('#case-decode').dataset.proof=String(i);
  $('#case-decoded').textContent=p.decoded.includes(i)?clue.decode||'':'';
- $('#case-decode').textContent=i===2?'Interroger le témoin':'Déchiffrer le message';
- caseChanged();
+ $('#case-witness').hidden=i!==2;
+ $('#case-witness-text').textContent=p.witness===0?'« Bonsoir, inspecteur. Que cherchez-vous ? »':p.witness===1?'« J’ai photographié un immeuble près de Madison Square. Pourquoi cette photo vous intéresse-t-elle ? »':'« Très bien. Prenez ce cliché, il vous aidera à reconnaître la façade. »';
+ $('#case-question').hidden=p.witness>=2;
+ $('#case-question').textContent=p.witness===0?'Où étiez-vous lorsque vous avez pris la photo ?':'Puis-je voir votre photographie ?';
+ casePhoto();caseChanged();
 }
 function submitCase(e){
  e.preventDefault();if(!caseActive()||!S.startAt||S.over)return;
@@ -454,25 +497,31 @@ function submitCase(e){
  const input=$('#case-answer'),answer=normalizeCase(input.value);
  if(!answer)return;
  if(caseAnswers[p.stage].includes(answer)){
-  p.stage++;input.value='';$('#case-message').textContent=p.stage===3?'Identité confirmée. Quitte le dossier et rapporte la preuve photographique !':'Bonne déduction. Passe à la suivante.';
+  p.stage++;input.value='';
+  $('#case-message').textContent=['','Pays identifié. Le télégramme et la carte du pays sont accessibles.','Ville identifiée. Le photographe peut maintenant te recevoir et la rue est accessible.','Identité confirmée. Rapporte la preuve photographique !'][p.stage];
   if(p.stage===3){$('#hud-name').textContent=mText(S.m,'name');$('#hud-city').textContent=mText(S.m,'city');$('#hud-flag').hidden=false;$('#hints').hidden=false;renderHints();}
+  if(p.stage===1)selectCaseProof(1);
+  if(p.stage===2)selectCaseProof(2);
  }else{p.wrong++;p.lockedUntil=Date.now()+10000;$('#case-message').textContent='Hypothèse incorrecte : prochaine tentative dans 10 secondes.';}
  caseChanged();
 }
 function openCaseBoard(){
  if(!caseActive()||!S.startAt||S.over)return;
  renderCase();
- if(!$('#case-dialog').open)$('#case-dialog').showModal();
+ if(!$('#case-dialog').open){$('#case-dialog').showModal();selectCaseProof(caseState().selected||0);}
 }
 function initCase(){
  $('#btn-case-solo').onclick=()=>{if(checkIdentity())startSolo($('#solo-diff').value,true);};
  $('#btn-case-duel').onclick=()=>{if(checkIdentity())createRoom(true);};
- $('#case-files').onclick=e=>{const b=e.target.closest('[data-proof]');if(b)selectCaseProof(+b.dataset.proof);};
- $('#case-decode').onclick=()=>{const i=+$('#case-decode').dataset.proof,p=caseState();if(CASE_CLUES[i]?.decode&&!p.decoded.includes(i))p.decoded.push(i);selectCaseProof(i);};
+ $('#case-files').onclick=e=>{const b=e.target.closest('[data-proof]');if(b&&!b.disabled)selectCaseProof(+b.dataset.proof);};
+ $('#case-decode').onclick=()=>{const p=caseState();if(!p.decoded.includes(1))p.decoded.push(1);selectCaseProof(1);};
+ $('#case-question').onclick=()=>{const p=caseState();if(p.stage<2||p.selected!==2||p.witness>=2)return;p.witness=(p.witness||0)+1;if(p.witness===2)p.photo=true;selectCaseProof(2);};
  $('#case-form').onsubmit=submitCase;
  $('#case-notes').oninput=e=>{caseState().notes=e.target.value.slice(0,2000);saveAll();};
- $('#case-close').onclick=()=>$('#case-dialog').close();
- $('#case-done').onclick=()=>$('#case-dialog').close();
+ $('#case-close').onclick=()=>{if(caseState().stage>=2)$('#case-dialog').close();};
+ $('#case-done').onclick=()=>{if(caseState().stage>=2)$('#case-dialog').close();};
+ $('#case-dialog').addEventListener('cancel',e=>{if(caseActive()&&caseState().stage<2)e.preventDefault();});
+ $('#case-abandon').onclick=()=>{if(confirm('Abandonner cette enquête ?'))quitGame();};
 }
 function initHome() {
   $('#m-name').value = localStorage.getItem(NAME_STORAGE) || '';
@@ -557,7 +606,8 @@ function initHome() {
   setInterval(saveAll, 2000);
 }
 function goHome() {
-  S.mode = null;
+  if($('#case-dialog').open)$('#case-dialog').close();
+  S.mode = null; $('#scr-game').dataset.casePhase='classic';
   clearInterval(S.tick);
   readIdentity();
   renderDex();
@@ -744,7 +794,7 @@ async function findMonumentView(m) {
 //  Manche (commune au solo et au duel)
 // ---------------------------------------------------------------------
 async function openRound({ m, spawn, pic = null, path = null, startAt, asked = 0, req = 0, found = null, view = null, tag = '', caseData=null }) {
-  S.caseData=caseData||newCase(); $('#case-message').textContent=''; $('#case-answer').value=''; $('#case-proof-title').textContent='Sélectionne une preuve'; $('#case-proof-text').textContent=''; $('#case-decoded').textContent=''; $('#case-decode').hidden=true;
+  S.caseData=Object.assign(newCase(),caseData||{}); $('#case-photo').removeAttribute('src'); delete $('#case-photo').dataset.case; $('#case-message').textContent=''; $('#case-answer').value=''; $('#case-proof-title').textContent='Sélectionne une preuve'; $('#case-proof-text').textContent=''; $('#case-decoded').textContent=''; $('#case-decode').hidden=true;
   $('#lot-feedback').hidden = true;
   S.m = m; S.spawn = spawn; S.pic = pic; S.path = path || [[spawn.lat, spawn.lng]]; S.startAt = startAt; S.asked = asked; S.req = req; S.found = found; S.over = false;
   show('scr-game');
@@ -768,9 +818,11 @@ async function openRound({ m, spawn, pic = null, path = null, startAt, asked = 0
   $('#hud-flag').src = flagUrl(m.cc); $('#hud-flag').hidden=secret;
   $('#hints').hidden=secret;
   $('#btn-story').textContent=caseActive()?'Dossier':'Histoire';
+  caseScene();
   $('#intro-tag').textContent = tag;
   loading(false);
   if (!startAt) showIntro(true); // le chrono ne part qu'à la fermeture de l'intro
+  else if(caseActive()&&caseState().stage<2)openCaseBoard();
   clearInterval(S.tick);
   S.tick = setInterval(tickRound, 500);
   tickRound();
@@ -782,8 +834,8 @@ function showIntro(first) {
     if(S.startAt){openCaseBoard();return;}
     $('#intro-name').textContent='Dossier 001';
     $('#intro-city').textContent='Bureau des enquêtes';
-    $('#intro-story').textContent='Un lieu mystérieux a été signalé. Examine les preuves, identifie le pays, la ville et le monument, puis rapporte une photographie.';
-    $('#intro-hint').textContent='Les dossiers sont identiques en duel ; tes hypothèses restent privées.';
+    $('#intro-story').textContent='Minuit. Une enveloppe anonyme vient d’être glissée sous la porte du bureau. À l’intérieur, quelques pages, un télégramme et le nom d’un témoin. À toi de retrouver le lieu avant ton rival.';
+    $('#intro-hint').textContent='Aucune carte avant la première déduction. Aucun accès à la rue avant d’avoir identifié la ville.';
     $('#intro-photo').hidden=true;$('#intro-credit').hidden=true;
     $('#intro-tag').textContent='ENQUÊTE · PILOTE';
     $('#intro').hidden=false;renderIntroWait();return;
@@ -836,7 +888,7 @@ const elapsed = () => (S.startAt ? Math.max(0, Date.now() - S.startAt) : 0);
 function tickRound() {
   if (document.body.dataset.screen !== 'scr-game' || S.over) return;
   if (S.duel) renderOpp();
-  if(caseActive()&&$('#case-dialog').open){const p=caseState();const locked=Date.now()<p.lockedUntil;$('#case-answer').disabled=locked||p.stage>=3;$('#case-submit').disabled=locked||p.stage>=3;}
+  if(caseActive()&&$('#case-dialog').open){if(S.duel)$('#case-opp').textContent='Adversaire : '+(S.duel.opp.investigationProgress?.stage||0)+'/3 déductions';const p=caseState();const locked=Date.now()<p.lockedUntil;$('#case-answer').disabled=locked||p.stage>=3;$('#case-submit').disabled=locked||p.stage>=3;}
   const el = elapsed();
   $('#hud-clock').textContent = MON.fmtClock(el);
   $('#clock-arc').setAttribute('stroke-dashoffset', Math.min(100, 100 * el / MON.ROUND_MS));
