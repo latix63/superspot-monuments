@@ -1271,7 +1271,25 @@ async function tryMission(shot){
  }finally{if(S.huntRoundToken===round){S.missionBusy=false;renderMission();ensureHuntMission();}}
  return true;
 }
+// Aligne les bas des panneaux sans recouvrir le nom ou la photo.
+function bindHuntPanelAlignment(){
+ const panel=$('#hunt-mission'),hints=$('#hints'),photo=$('#hint-photo-wrap'),name=$('#hud-mon');
+ let frame=0;
+ const schedule=()=>{if(frame)return;frame=requestAnimationFrame(()=>{
+  frame=0;
+  if(!matchMedia('(min-width:721px)').matches||panel.hidden||hints.hidden||!panel.getClientRects().length||!hints.getClientRects().length){panel.style.removeProperty('--hunt-align-gap');return;}
+  const above=photo.hidden?name:photo;
+  const gap=parseFloat(getComputedStyle(panel.parentElement).rowGap)||0;
+  const desired=Math.max(20,Math.round(hints.getBoundingClientRect().bottom-above.getBoundingClientRect().bottom-panel.getBoundingClientRect().height-gap));
+  const value=desired+'px';
+  if(panel.style.getPropertyValue('--hunt-align-gap')!==value)panel.style.setProperty('--hunt-align-gap',value);
+ });};
+ if(typeof ResizeObserver!=='undefined'){const observer=new ResizeObserver(schedule);[panel,hints,photo,name].forEach(el=>observer.observe(el));}
+ window.addEventListener('resize',schedule);
+ schedule();
+}
 function initCase(){
+ bindHuntPanelAlignment();
  renderCaseHome();
  $('#btn-case-solo').onclick=()=>{if(checkIdentity())startSolo($('#solo-diff').value,true);};
  $('#btn-hunt-solo').onclick=()=>{if(checkIdentity())startSolo($('#solo-diff').value,false,true);};
