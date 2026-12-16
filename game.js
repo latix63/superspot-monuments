@@ -519,7 +519,7 @@ function renderHints() {
   });
   $('#hint-list').innerHTML = items.join('');
   const compass = n > MON.HINTS.findIndex((h) => h.type === 'compass');
-  $('#compass-target').toggleAttribute('hidden', !compass); // élément SVG : pas de propriété .hidden
+  $('#compass-target').hidden = !compass;
   const zoneOn = n > MON.HINTS.findIndex((h) => h.type === 'zone');
   if (zoneOn && !S.zone && S.map) {
     const z = MON.zoneCircle(S.m, seeded(S.m.id + S.spawn.pano));
@@ -535,12 +535,36 @@ function seeded(str) {
   for (const c of String(str)) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
   return () => { h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
 }
+// Même échelle que SuperSpot. Les graduations se répètent de part et d’autre du nord.
+const COMPASS_PX = 2.2;
+function buildCompass(tape) {
+  const names = LNG === 'fr' ? ['N','NE','E','SE','S','SO','O','NO'] : ['N','NE','E','SE','S','SW','W','NW'];
+  for (let d = -90; d <= 450; d += 15) {
+    const angle = (d + 360) % 360;
+    const mark = document.createElement('span');
+    mark.className = angle % 45 ? 'c-tick' : 'c-label';
+    mark.textContent = names[angle / 45] || '';
+    mark.style.left = (d * COMPASS_PX) + 'px';
+    tape.appendChild(mark);
+  }
+}
 function updateCompass() {
   if (!S.pano || !S.m) return;
-  const heading = S.pano.getPov().heading || 0;
-  $('#compass-rose').setAttribute('transform', `rotate(${-heading})`);
+  const heading = ((S.pano.getPov().heading || 0) % 360 + 360) % 360;
+  const tape = $('#compass-tape');
+  if (!tape.childElementCount) buildCompass(tape);
+  tape.style.transform = `translateX(${-heading * COMPASS_PX}px)`;
+
+  // Après déblocage, la flèche reste visible même quand la cible sort du bandeau.
+  const target = $('#compass-target');
+  if (target.hidden) return;
   const pos = panoPos();
-  if (pos) $('#compass-target').setAttribute('transform', `rotate(${MON.bearing(pos, S.m) - heading})`);
+  if (!pos) return;
+  const delta = (MON.bearing(pos, S.m) - heading + 540) % 360 - 180;
+  const shift = delta * COMPASS_PX;
+  const edge = tape.parentElement.clientWidth / 2 - 12;
+  target.style.left = `calc(50% + ${Math.max(-edge, Math.min(edge, shift))}px)`;
+  target.style.rotate = Math.abs(shift) > edge ? (shift > 0 ? '-90deg' : '90deg') : '0deg';
 }
 function askHint() {
   if (!S.startAt) return;
