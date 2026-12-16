@@ -23,6 +23,11 @@ const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const ZOOM_MIN = 0.6, ZOOM_MAX = 4;
 const LNG = window.LANG === 'fr' ? 'fr' : 'en';
 const byId = (id) => MONUMENTS.find((m) => m.id === id);
+const RARITIES = ['Commune','Courante','Peu commune','Rare','Épique','Légendaire','Mythique'];
+const RARITIES_EN = ['Common','Standard','Uncommon','Rare','Epic','Legendary','Mythic'];
+const rarityIndex = m => Math.max(0,RARITIES.indexOf(m.rarity));
+const rarityName = m => LNG==='fr'?RARITIES[rarityIndex(m)]:RARITIES_EN[rarityIndex(m)];
+const officialPool = () => MONUMENTS.filter(m=>!m.pending);
 const mText = (m, k) => MON.txt(m[k], LNG);
 
 const S = {
@@ -91,10 +96,14 @@ const countryName = (cc) => { try { return new Intl.DisplayNames([window.LANG ||
 function dexCard(m, best) {
   const country = esc(countryName(m.cc));
   const flag = `<img data-cc="${esc(m.cc)}" src="${flagUrl(m.cc)}" alt="${country}" title="${country}" width="26" height="19">`;
-  if (!best[m.id]) {
-    return `<div class="dex-item hidden-mon">${flag}<span class="dex-blur" aria-hidden="true"></span></div>`;
+  if (m.pending) {
+    const checked = (store.get(LOT_TEST_KEY)||{})[m.lotId]?.visual;
+    return `<button type="button" class="dex-item dex-pending rarity-${rarityIndex(m)}" data-lot="${m.lotId}">${flag}<span>${esc(mText(m,'name'))}<small>${esc(mText(m,'city'))} · ${checked===true?dexLabel('Test validé','Test passed'):dexLabel('À tester','To test')}</small></span><b>${esc(rarityName(m))}</b></button>`;
   }
-  return `<button type="button" class="dex-item got" data-monument="${esc(m.id)}" aria-haspopup="dialog">${flag}<span>${esc(mText(m, 'name'))}${dexFavorites().has(m.id) ? '<i class="dex-favorite-star" aria-label="'+esc(dexLabel('Favori','Favorite'))+'"> ★</i>' : ''}<small>${esc(mText(m, 'city'))}</small></span><b>${MON.fmtClock(best[m.id])}</b></button>`;
+  if (!best[m.id]) {
+    return `<div class="dex-item hidden-mon rarity-${rarityIndex(m)}" title="${esc(rarityName(m))}">${flag}<span class="dex-blur" aria-hidden="true"></span></div>`;
+  }
+  return `<button type="button" class="dex-item got rarity-${rarityIndex(m)}" data-monument="${esc(m.id)}" aria-haspopup="dialog">${flag}<span>${esc(mText(m, 'name'))}${dexFavorites().has(m.id) ? '<i class="dex-favorite-star" aria-label="'+esc(dexLabel('Favori','Favorite'))+'"> ★</i>' : ''}<small>${esc(mText(m, 'city'))}</small></span><b>${MON.fmtClock(best[m.id])}</b></button>`;
 }
 
 
@@ -159,7 +168,7 @@ function openMonumentDetail(m) {
   $('#monument-detail-title').textContent = title;
   $('#close-monument-detail').textContent = dexLabel('Fermer','Close');
   body.innerHTML = '<header class="mon-detail-head"><button type="button" class="mon-detail-thumb" id="mon-detail-zoom" disabled aria-label="' + esc(dexLabel('Agrandir la photo','Enlarge photo')) + '"><img id="mon-detail-image" alt="' + esc(title) + '" referrerpolicy="no-referrer" hidden><span id="mon-detail-image-status">' + esc(dexLabel('Photo en cours de chargement…','Loading photo…')) + '</span><span class="mon-zoom-icon" aria-hidden="true">&#x26F6;</span></button><div><div class="mon-detail-country"><img src="' + flagUrl(m.cc) + '" alt="" width="24" height="16"> ' + esc(countryName(m.cc)) + '</div><h2>' + esc(title) + '</h2><strong>' + esc(dexLabel('Monument photographié','Monument photographed')) + '</strong></div></header>' +
-    '<dl class="mon-specs">' + row(dexLabel('Ville','City'),mText(m,'city')) + row(dexLabel('Pays','Country'),countryName(m.cc)) + row(dexLabel('Meilleur temps','Best time'),MON.fmtClock(best[m.id])) + '</dl>' +
+    '<dl class="mon-specs">' + row(dexLabel('Ville','City'),mText(m,'city')) + row(dexLabel('Pays','Country'),countryName(m.cc)) + row(dexLabel('Meilleur temps','Best time'),MON.fmtClock(best[m.id])) + row(dexLabel('Rareté','Rarity'),rarityName(m)) + '</dl>' +
     '<h3>' + dexLabel('Fiche technique','Fact sheet') + '</h3><dl class="mon-specs" id="mon-wiki-specs">' + (m.facts || []).map(f => row(...(f[LNG] || f.en))).join('') + '</dl>' +
     '<h3>' + dexLabel('Histoire','History') + '</h3><p id="mon-wiki-intro">' + esc(mText(m,'story')) + '</p>' +
     '<div id="mon-personal-photo"></div><p class="mon-detail-source">' + dexLabel('Sources : ','Sources: ') + '<a id="mon-wiki-link" target="_blank" rel="noopener noreferrer" href="' + esc(fallbackWiki) + '">Wikipédia</a> · <a target="_blank" rel="noopener noreferrer" href="' + esc(mapsLink(m)) + '">Google Maps</a></p>';
@@ -205,10 +214,10 @@ function openMonumentDetail(m) {
 
 function renderCollection() {
   const best = store.get(BEST_KEY) || {};
-  const status = $('#dex-status').value, country = $('#dex-country').value;
+  const status = $('#dex-status').value, country = $('#dex-country').value, rarity = $('#dex-rarity').value;
   const favorites = dexFavorites();
-  const items = MONUMENTS.filter(m => (!country || country === m.cc) &&
-    (status === 'all' || (status === 'favorites' ? !!best[m.id] && favorites.has(m.id) : !!best[m.id] === (status === 'found'))));
+  const items = MONUMENTS.filter(m => (!country || country === m.cc) && (!rarity || rarity === m.rarity) &&
+    (status === 'all' || (status === 'pending' ? !!m.pending : status === 'favorites' ? !!best[m.id] && favorites.has(m.id) : !!best[m.id] === (status === 'found'))));
   items.sort((a,b) => Number(!!best[b.id]) - Number(!!best[a.id]) ||
     countryName(a.cc).localeCompare(countryName(b.cc), window.LOC || 'fr'));
   $('#dex-grid').innerHTML = items.map(m => dexCard(m, best)).join('') ||
@@ -224,6 +233,11 @@ function renderDex() {
   $('#dex-count').textContent = $('#dex-total').textContent = `${found.length}/${MONUMENTS.length}`;
   $('#dex-progress').max = MONUMENTS.length;
   $('#dex-progress').value = found.length;
+  $('#dex-rarity-counts').innerHTML = RARITIES.map((r,i)=>{
+    const entries=MONUMENTS.filter(m=>m.rarity===r);
+    const count=entries.filter(m=>best[m.id]).length;
+    return `<button type="button" class="rarity-chip rarity-${i}" data-rarity="${esc(r)}">${esc(LNG==='fr'?r:RARITIES_EN[i])} <b>${count}/${entries.length}</b></button>`;
+  }).join('');
   if ($('#monudex').open) renderCollection();
 }
 
@@ -233,6 +247,8 @@ function initCollection() {
     grid.addEventListener('click', event => {
       const card = event.target.closest('button[data-monument]');
       if (card && grid.contains(card)) openMonumentDetail(byId(card.dataset.monument));
+      const candidate=event.target.closest('button[data-lot]');
+      if(candidate && grid.contains(candidate)){dialog.close();openLot().then(()=>{if($('#lot-dialog').open){$('#lot-select').value=candidate.dataset.lot;renderLot();}});}
     });
     grid.addEventListener('error', ({ target }) => {
       if (!target.matches('img[data-cc]')) return;
@@ -249,9 +265,12 @@ function initCollection() {
     renderCollection();
     $('#dex-grid').scrollTop = 0;
   }
-  $('#dex-status').onchange = $('#dex-country').onchange = refresh;
+  for(const [i,r] of RARITIES.entries()) $('#dex-rarity').add(new Option(LNG==='fr'?r:RARITIES_EN[i],r));
+  $('#dex-status').onchange = $('#dex-country').onchange = $('#dex-rarity').onchange = refresh;
+  $('#dex-rarity-counts').onclick = e=>{const b=e.target.closest('[data-rarity]');if(b){const s=$('#dex-rarity');s.value=s.value===b.dataset.rarity?'':b.dataset.rarity;refresh();}};
   $('#open-dex').onclick = $('#all-dex').onclick = () => {
     $('#dex-country').value = '';
+    $('#dex-rarity').value = '';
     $('#dex-status').value = 'all';
     dialog.showModal();
     refresh();
@@ -898,7 +917,7 @@ function renderResultMap(m, spawn, lines) {
     .concat(lines.filter((l) => l.path && l.path.length).map((l) => `<span><i style="background:${l.color}"></i>${esc(l.name)} · ${fmtDist(MON.pathLength(l.path))}</span>`)).join('');
 }
 function saveBest(m, ms, shot) {
-  if (S.solo?.testId) return false;
+  if (S.mode === 'solo' && S.solo?.testId) return false;
   const best = store.get(BEST_KEY) || {};
   const isBest = !best[m.id] || ms < best[m.id];
   if (shot && shot.pano) {
@@ -924,8 +943,8 @@ async function startSolo(diff) {
     await loadMaps(S.key);
     initPano();
     const recent = store.get(RECENT_KEY) || [];
-    const id = MON.drawMonuments(MONUMENTS, 1, recent)[0];
-    store.set(RECENT_KEY, [id, ...recent].slice(0, Math.floor(MONUMENTS.length / 2)));
+    const id = MON.drawMonuments(officialPool(), 1, recent)[0];
+    store.set(RECENT_KEY, [id, ...recent].slice(0, Math.floor(officialPool().length / 2)));
     const m = byId(id);
     const [spawn, pic] = await Promise.all([findSpawn(m, diff), findMonumentView(m)]);
     await openRound({ m, spawn, pic, startAt: 0, tag: tr('Solo') });
@@ -1174,8 +1193,8 @@ async function hostPrepareRound(r) {
     initPano();
     if (!d.rounds.length) {
       const recent = store.get(RECENT_KEY) || [];
-      d.order = MON.drawMonuments(MONUMENTS, d.cfg.rounds, recent);
-      store.set(RECENT_KEY, [...d.order, ...recent].slice(0, Math.floor(MONUMENTS.length / 2)));
+      d.order = MON.drawMonuments(officialPool(), d.cfg.rounds, recent);
+      store.set(RECENT_KEY, [...d.order, ...recent].slice(0, Math.floor(officialPool().length / 2)));
     }
     const m = byId(d.order[r - 1]);
     const [spawn, pic] = await Promise.all([findSpawn(m, d.cfg.diff), findMonumentView(m)]);
