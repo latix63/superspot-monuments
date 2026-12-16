@@ -413,7 +413,7 @@ const CASE_ID='flatiron';
 const CASE_CLUES=[
  {title:'01 · Carnet de l’inspecteur',type:'Carnet · page 1',stage:0,text:'Un architecte de Chicago a signé le projet. Le bâtiment se trouve dans une ancienne colonie devenue indépendante en 1776.'},
  {title:'02 · Carte postale',type:'Correspondance · page 2',stage:1,text:'Une ville portuaire sur la côte est. Des ferries traversent son fleuve, des gratte-ciel dominent ses avenues. On y trouve Broadway et Central Park.'},
- {title:'03 · Rencontre en ville',type:'Note de terrain · page 3',stage:2,text:'Un photographe de rue détient un cliché. Sors du carnet, avance le long des rues et surveille l’apparition du signal de rencontre. Interroge-le pour récupérer la photographie.'},
+ {title:'03 · Rencontre en ville',type:'Note de terrain · page 3',stage:2,text:'Un photographe détient un cliché. Repère son signal dans la rue, approche-toi et tourne-toi vers lui. Choisis comment engager la conversation pour obtenir sa photographie.'},
  {title:'04 · Dossier d’architecte',type:'Archives · page 4',stage:2,text:'1902. Daniel Burnham. Une parcelle triangulaire, une ossature en acier, un surnom inspiré d’un objet domestique.'}
 ];
 const caseActive=()=>S.mode==='solo'?!!S.solo?.investigation:S.mode==='duel'&&!!S.duel?.cfg.investigation;
@@ -428,6 +428,7 @@ function caseScene(){
  const screen=$('#scr-game');
  screen.dataset.casePhase=active?String(stage):'classic';
  $('#case-city-map').hidden=!active||stage!==1;
+ if(active&&stage===1&&window.google&&!S.caseCountryMap){S.caseCountryMap=new google.maps.Map($('#case-country-map'),{center:{lat:39.5,lng:-98.35},zoom:3,minZoom:2,maxZoom:7,disableDefaultUI:true,zoomControl:true,gestureHandling:'cooperative',clickableIcons:false});}
  updateCaseEncounter();
  $('#case-close').hidden=active&&stage<2;
  $('#case-close').setAttribute('aria-label','Revenir dans la rue');
@@ -452,6 +453,7 @@ function renderCase(){
  $('#case-files').querySelectorAll('[data-proof]').forEach((b,i)=>{b.disabled=CASE_CLUES[i].stage>p.stage;b.setAttribute('aria-pressed',String(p.selected===i));b.textContent=(b.disabled?'🔒 ':'')+CASE_CLUES[i].title+(p.seen.includes(i)?' ✓':'');});
  const step=['Pays recherché','Ville recherchée','Nom du monument'][p.stage];
  $('#case-answer-label').textContent=step||'Identité confirmée';
+ $('#case-answer-help').textContent=p.stage===2&&!p.photo?'Il te manque le cliché du témoin. Reviens dans la rue.':'';
  $('#case-form').hidden=p.stage>=3;
  $('#case-done').hidden=p.stage<2;
  $('#case-done').textContent=p.stage===2?'Explorer la ville · poursuivre l’enquête':'Identité confirmée · rapporter la photo';
@@ -463,6 +465,43 @@ function renderCase(){
  if(S.duel)$('#case-opp').textContent='Adversaire : '+(S.duel.opp.investigationProgress?.stage||0)+'/3 déductions';
  caseScene();
 }
+const CASE_ARCHIVES=[
+ {file:'Chicago-Loop-1900.jpg',caption:'Une rue américaine vers 1900 · document de contexte'},
+ {file:'5th Avenue looking south from 66th Street, New York City 1900.jpg',caption:'Une avenue de la ville recherchée · 1900'},
+ null,
+ {file:'Flatiron Building Construction.jpg',caption:'Le chantier · 1901–1902'}
+];
+const archiveCache=new Map();
+function caseArchive(file){
+ if(!file)return Promise.resolve(null);
+ if(!archiveCache.has(file)){
+  const q=new URLSearchParams({action:'query',titles:'File:'+file,prop:'imageinfo',iiprop:'url',iiurlwidth:'800',format:'json',origin:'*'});
+  archiveCache.set(file,fetch('https://commons.wikimedia.org/w/api.php?'+q,{signal:AbortSignal.timeout(9000)}).then(r=>r.json()).then(j=>Object.values(j.query?.pages||{})[0]?.imageinfo?.[0]?.thumburl||null).catch(()=>null));
+ }
+ return archiveCache.get(file);
+}
+function renderArchive(i){
+ const p=caseState(), item=CASE_ARCHIVES[i], img=$('#case-archive-image'), frame=$('#case-archive-frame');
+ frame.hidden=true;img.removeAttribute('src');$('#case-illustrations').classList.remove('has-archive');
+ if(!item||i===3&&!p.photo)return;
+ $('#case-archive-caption').textContent=item.caption;
+ $('#case-archive-source').href='https://commons.wikimedia.org/wiki/File:'+encodeURIComponent(item.file.replaceAll(' ','_'));
+ caseArchive(item.file).then(src=>{
+  if(!src||!caseActive()||caseState().selected!==i)return;
+  img.onload=()=>{if(caseActive()&&caseState().selected===i){frame.hidden=false;$('#case-illustrations').classList.add('has-archive');}};
+  img.onerror=()=>{frame.hidden=true;$('#case-illustrations').classList.remove('has-archive');};
+  img.src=src;
+ });
+}
+function turnCasePage(oldIndex,newIndex){
+ if(oldIndex===newIndex||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const book=$('#case-book'),leaf=book.querySelector('.case-right');
+ book.querySelector('.case-flipping-leaf')?.remove();
+ const ghost=document.createElement('div');ghost.className='case-flipping-leaf '+(newIndex<oldIndex?'backward':'forward');ghost.setAttribute('aria-hidden','true');
+ const title=document.createElement('h3'),text=document.createElement('p');title.textContent=$('#case-proof-title').textContent;text.textContent=$('#case-proof-text').textContent;ghost.append(title,text);
+ ghost.style.height=leaf.offsetHeight+'px';book.append(ghost);
+ ghost.addEventListener('animationend',()=>ghost.remove(),{once:true});setTimeout(()=>ghost.remove(),1000);
+}
 function casePhoto(){
  const p=caseState(),img=$('#case-photo');
  img.hidden=!p.photo||p.selected!==2;
@@ -471,9 +510,9 @@ function casePhoto(){
  const m=S.m;
  if(img.dataset.case!==m.id){
   img.dataset.case=m.id;img.removeAttribute('src');
-  wikiPhoto(m).then(src=>{
+  caseArchive('Stieglitz Flat iron 1903.jpg').then(src=>src||wikiPhoto(m)).then(src=>{
    if(!caseActive()||S.m!==m||!caseState().photo)return;
-   if(src){img.src=src;$('#case-photo-credit').textContent='Photo : Wikipédia';}
+   if(src){img.src=src;$('#case-photo-credit').textContent='Archive / Wikipédia · voir les crédits du dossier';}
    else if(S.pic){img.src=staticUrl(S.pic);$('#case-photo-credit').textContent='Photo : Google Street View';}
    else $('#case-photo-credit').textContent='Photographie indisponible.';
   });
@@ -481,7 +520,7 @@ function casePhoto(){
 }
 function selectCaseProof(i){
  const p=caseState(),clue=CASE_CLUES[i];if(!clue||clue.stage>p.stage)return;
- p.selected=i;
+ turnCasePage(p.selected,i);p.selected=i;renderArchive(i);
  if(!p.seen.includes(i))p.seen.push(i);
  const paper=$('#case-paper');paper.classList.remove('turn-page');void paper.offsetWidth;paper.classList.add('turn-page');
  $('#case-proof-title').textContent=clue.type;
@@ -512,34 +551,62 @@ function submitCase(e){
 function openCaseBoard(){
  if(!caseActive()||!S.startAt||S.over)return;
  renderCase();
- if(!$('#case-dialog').open){$('#case-dialog').showModal();selectCaseProof(caseState().selected||0);}
+ if(!$('#case-dialog').open){$('#case-dialog').showModal();selectCaseProof(caseState().selected||0);$('#case-board').scrollTop=0;const book=$('#case-book');book.classList.remove('book-arrival');void book.offsetWidth;book.classList.add('book-arrival');}
 }
-// Rencontre fictive déclenchée par le déplacement réel dans Street View.
-function caseWalked(){
- const path=S.path||[];let meters=0;
- for(let i=1;i<path.length;i++)meters+=MON.distance({lat:path[i-1][0],lng:path[i-1][1]},{lat:path[i][0],lng:path[i][1]});
- return meters;
+// Point de rencontre choisi dans le graphe réel des panoramas, transmis par l'hôte.
+async function prepareCaseWitness(spawn){
+ if(spawn.witness)return spawn.witness;
+ let current=spawn.pano,last=null;const visited=new Set([current]);
+ for(let hop=0;hop<6;hop++){
+  let data;
+  try{data=(await S.sv.getPanorama({pano:current})).data;}catch(e){break;}
+  if(!data?.location?.latLng)break;
+  const pos={pano:data.location.pano,lat:data.location.latLng.lat(),lng:data.location.latLng.lng()};
+  if(hop>0)last=pos;
+  const links=(data.links||[]).filter(l=>l.pano&&!visited.has(l.pano)).sort((a,b)=>Math.abs(((a.heading-spawn.h+540)%360)-180)-Math.abs(((b.heading-spawn.h+540)%360)-180)||a.pano.localeCompare(b.pano));
+  if(!links.length)break;
+  current=links[0].pano;visited.add(current);
+ }
+ if(!last)throw Error('Aucun point de rencontre relié au départ. Relance le dossier.');
+ spawn.witness=last;return last;
+}
+function caseEncounterInfo(){
+ if(!caseActive()||!S.startAt||S.over||caseState().stage!==2||caseState().photo||!S.spawn?.witness||!S.pano)return null;
+ const pos=panoPos(),target=S.spawn.witness;if(!pos)return null;
+ const distance=MON.distance(pos,target),heading=S.pano.getPov().heading||0;
+ const delta=distance<4?0:(MON.bearing(pos,target)-heading+540)%360-180;
+ return {distance,delta,half:Math.max(10,Math.min(60,MON.zoomToFov(S.pano.getZoom())/2))};
 }
 function caseEncounterReady(){
- return caseActive()&&S.startAt&&!S.over&&caseState().stage===2&&caseWalked()>=65;
+ const info=caseEncounterInfo();return !!info&&info.distance<=25&&(info.distance<4||Math.abs(info.delta)<=info.half);
 }
 function updateCaseEncounter(){
- const active=caseActive()&&S.startAt&&!S.over&&caseState().stage===2;
- const p=active?caseState():null;
- $('#case-street-signal').hidden=!active||!!p?.photo;
- $('#case-encounter').hidden=!active||!!p?.photo||!caseEncounterReady();
- if(active&&!p.photo)$('#case-street-distance').textContent=caseEncounterReady()?'Un photographe souhaite te parler.':'Explore la rue · '+Math.min(65,Math.floor(caseWalked()))+'/65 m';
+ const info=caseEncounterInfo(),signal=$('#case-street-signal'),marker=$('#case-encounter');
+ signal.hidden=!info;marker.hidden=!info||info.distance>90||Math.abs(info.delta)>info.half;
+ if(!info)return;
+ $('#case-street-distance').textContent='Témoin · '+Math.round(info.distance)+' m';
+ $('#case-street-arrow').style.transform='rotate('+info.delta+'deg)';
+ marker.style.left=(50+Math.max(-42,Math.min(42,info.delta/info.half*42)))+'%';
+ marker.disabled=!caseEncounterReady();
+ marker.querySelector('span').textContent=marker.disabled?'Approche-toi':'Interroger';
 }
 function renderStreetWitness(){
  const p=caseState();
- $('#case-street-speech').textContent=p.witness===0?'Bonsoir. Vous cherchez quelque chose ?':p.witness===1?'J’ai pris une photographie près de Madison Square. Le bâtiment a une forme vraiment particulière.':'Prenez mon cliché. Il vous aidera à identifier le bâtiment.';
+ $('#case-street-speech').textContent=p.photo?'Prenez ce cliché. Il vous aidera à reconnaître la façade.':p.witness===0?'Bonsoir. Vous avez l’air de chercher quelqu’un. Que voulez-vous savoir ?':'Je me souviens d’un immeuble à l’angle de deux avenues, avec une façade étonnamment étroite.';
  $('#case-street-question').hidden=p.photo;
- $('#case-street-question').textContent=p.witness===0?'Avez-vous remarqué un bâtiment inhabituel ?':'Pourriez-vous me montrer votre photo ?';
- $('#case-street-book').hidden=!p.photo;
- $('#case-street-photo').hidden=!p.photo;
+ $('#case-street-question').textContent=p.witness===0?'Je recherche un bâtiment à la forme inhabituelle.':'Auriez-vous une photographie de ce bâtiment ?';
+ $('#case-street-other').hidden=p.photo;
+ $('#case-street-other').textContent=p.witness===0?'Vous connaissez bien ce quartier ?':'De quel côté faut-il regarder ?';
+ $('#case-street-book').hidden=!p.photo;$('#case-street-photo').hidden=!p.photo;
  if(p.photo){
   const m=S.m;
-  wikiPhoto(m).then(src=>{if(S.m===m&&caseActive()&&caseState().photo){const img=$('#case-street-photo');if(src){img.src=src;$('#case-street-credit').textContent='Photo : Wikipédia';}else if(S.pic){img.src=staticUrl(S.pic);$('#case-street-credit').textContent='Photo : Google Street View';}else{$('#case-street-credit').textContent='Photo indisponible';}}});
+  caseArchive('Stieglitz Flat iron 1903.jpg').then(src=>src||wikiPhoto(m)).then(src=>{
+   if(S.m!==m||!caseActive()||!caseState().photo)return;
+   const img=$('#case-street-photo');
+   img.src=src||(S.pic?staticUrl(S.pic):'');if(!img.src)return;
+   $('#case-street-credit').textContent='Photographie d’archive ou vue du monument · sources dans le carnet';
+   img.classList.remove('photo-delivered');void img.offsetWidth;img.classList.add('photo-delivered');
+  });
  }
 }
 function initCase(){
@@ -558,6 +625,7 @@ function initCase(){
   if(p.witness===2){p.photo=true;if(!p.seen.includes(2))p.seen.push(2);p.selected=2;}
   renderStreetWitness();caseChanged();
  };
+ $('#case-street-other').onclick=()=>{if(!caseEncounterReady())return;$('#case-street-speech').textContent=caseState().witness===0?'J’y travaille depuis longtemps. Vous recherchez un lieu précis ?':'Je ne connais pas son nom, mais j’ai gardé un cliché de sa façade.';};
  $('#case-street-book').onclick=()=>{$('#case-street-dialog').close();openCaseBoard();selectCaseProof(2);};
  $('#case-form').onsubmit=submitCase;
  $('#case-notes').oninput=e=>{caseState().notes=e.target.value.slice(0,2000);saveAll();};
@@ -688,7 +756,7 @@ function initPano() {
   });
   S.pano.addListener('pov_changed', () => {
     if (S.povFrame) return;
-    S.povFrame = requestAnimationFrame(() => { S.povFrame = 0; updateCompass(); });
+    S.povFrame = requestAnimationFrame(() => { S.povFrame = 0; updateCompass(); updateCaseEncounter(); });
   });
   S.pano.addListener('position_changed', () => { updateMarker(); renderHints(); recordPath(); updateCaseEncounter(); });
   initMinimap();
@@ -845,6 +913,7 @@ async function openRound({ m, spawn, pic = null, path = null, startAt, asked = 0
   loading(true, tr('Arrivée sur place…'));
   await loadMaps(S.key);
   initPano();
+  if(caseActive()&&!spawn.witness&&!caseState().photo)await prepareCaseWitness(spawn);
   S.pano.setPano(view && view.p ? view.p : spawn.pano);
   S.pano.setPov({ heading: view ? view.h : spawn.h, pitch: view ? view.t || 0 : 0 });
   S.pano.setZoom(view && view.z ? view.z : 1);
@@ -1129,6 +1198,7 @@ async function startSolo(diff, investigation=false) {
     store.set(RECENT_KEY, [id, ...recent].slice(0, Math.floor(officialPool().length / 2)));
     const m = byId(id);
     const [spawn, pic] = await Promise.all([findSpawn(m, diff), findMonumentView(m)]);
+    if(investigation)await prepareCaseWitness(spawn);
     await openRound({ m, spawn, pic, startAt: 0, tag: tr('Solo') });
     saveAll();
   } catch (e) { homeError(e.message || String(e)); }
@@ -1280,7 +1350,7 @@ function packState() {
   const o = { t: 'st', name: S.name, r, found: d.found, asked: d.asked, ready: d.ready, investigationProgress:caseProgress() };
   if (d.role === 'host') {
     o.cfg = d.cfg;
-    o.rounds = d.rounds.map((x) => ({ m: x.m, s: [x.spawn.pano, x.spawn.lat, x.spawn.lng, x.spawn.h], v: x.pic ? [x.pic.pano, x.pic.h, x.pic.p, x.pic.fov] : null }));
+    o.rounds = d.rounds.map((x) => ({ m: x.m, s: [x.spawn.pano, x.spawn.lat, x.spawn.lng, x.spawn.h, x.spawn.witness||null], v: x.pic ? [x.pic.pano, x.pic.h, x.pic.p, x.pic.fov] : null }));
     if (r && d.startAt[r]) o.el = Date.now() - d.startAt[r];
   }
   return o;
@@ -1351,7 +1421,7 @@ function guestSync(m) {
   const d = S.duel;
   if (m.cfg) d.cfg = { investigation:!!m.cfg.investigation, rounds: [1, 3, 5].includes(+m.cfg.rounds) ? +m.cfg.rounds : 3, diff: m.cfg.diff in { easy: 1, normal: 1, hard: 1 } ? m.cfg.diff : 'normal' };
   if (Array.isArray(m.rounds)) {
-    const rounds = m.rounds.map((x) => (x && byId(x.m) && Array.isArray(x.s) ? { m: x.m, spawn: { pano: String(x.s[0]), lat: +x.s[1], lng: +x.s[2], h: +x.s[3] || 0 }, pic: Array.isArray(x.v) ? { pano: String(x.v[0]), h: +x.v[1] || 0, p: +x.v[2] || 0, fov: +x.v[3] || 60 } : null } : null));
+    const rounds = m.rounds.map((x) => (x && byId(x.m) && Array.isArray(x.s) ? { m: x.m, spawn: { pano: String(x.s[0]), lat: +x.s[1], lng: +x.s[2], h: +x.s[3] || 0, witness:x.s[4]&&Number.isFinite(x.s[4].lat)&&Number.isFinite(x.s[4].lng)?x.s[4]:null }, pic: Array.isArray(x.v) ? { pano: String(x.v[0]), h: +x.v[1] || 0, p: +x.v[2] || 0, fov: +x.v[3] || 60 } : null } : null));
     if (rounds.every(Boolean) && rounds.length >= d.rounds.length) d.rounds = rounds;
   }
   const r = m.r | 0;
@@ -1384,6 +1454,7 @@ async function hostPrepareRound(r) {
     }
     const m = byId(d.order[r - 1]);
     const [spawn, pic] = await Promise.all([findSpawn(m, d.cfg.diff), findMonumentView(m)]);
+    if(d.cfg.investigation)await prepareCaseWitness(spawn);
     d.rounds[r - 1] = { m: m.id, spawn, pic };
     d.launching = false;
     await playDuelRound(r);
