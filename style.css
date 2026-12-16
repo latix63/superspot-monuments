@@ -588,3 +588,7 @@ button.mon-detail-thumb:focus-visible { outline:2px solid var(--gold); outline-o
   .intro-card .intro-city { margin-bottom:10px; }
   .intro-card .intro-photo { max-height:30dvh; }
 }
+
+/* Raretés MonuDex : palette sobre sur fond anthracite */
+.rarity-0{--rarity:#a1a1aa}.rarity-1{--rarity:#d4d4d8}.rarity-2{--rarity:#69c99b}.rarity-3{--rarity:#73a9ef}.rarity-4{--rarity:#ba91ef}.rarity-5{--rarity:#ffc43d}.rarity-6{--rarity:#f47578}
+#dex-rarity-counts{display:flex;flex-wrap:wrap;gap:6px;width:100%}.rarity-chip{color:var(--text);background:var(--panel-2);border:1px solid var(--rarity);border-radius:5px;padding:5px 8px;font-size:.75rem;cursor:pointer}.rarity-chip b{color:var(--rarity)}.dex-pending-note{margin:0;color:var(--muted);font-size:.8rem;width:100%}.dex-item.got[class*="rarity-"],.dex-item.dex-pending{border-left:3px solid var(--rarity)}.dex-item.dex-pending{color:var(--text);background:var(--panel-2);border-radius:8px;cursor:pointer;text-align:left}.dex-item.dex-pending b{color:var(--rarity);font-size:.75rem}.dex-item.dex-pending small{color:var(--muted)}
