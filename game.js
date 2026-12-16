@@ -286,10 +286,120 @@ function renderResume() {
   else if (s) $('#m-resume-info').textContent = `${tr('Partie solo en cours')} · ${mText(byId(s.m), 'name')}`;
 }
 
+const LOT_TEST_KEY = 'superspot.mon.lot01.tests';
+const LOT_CC = {'Slovaquie':'sk','Tchéquie':'cz','Royaume-Uni':'gb','Allemagne':'de','Espagne':'es','Uruguay':'uy','France':'fr','Lettonie':'lv','États-Unis':'us','Pologne':'pl','Pays-Bas':'nl','Belgique':'be','Hongrie':'hu','Portugal':'pt','Brésil':'br','Argentine':'ar','Mexique':'mx','Canada':'ca','Australie':'au','Japon':'jp','Chine':'hk','Corée du Sud':'kr','Finlande':'fi','Danemark':'dk','Islande':'is'};
+const LOT_SPECIAL = {6:'Maman sculpture Guggenheim Bilbao Spain',12:'Former Longaberger Basket Building Newark Ohio USA',35:'Vancouver Public Library Central Branch Vancouver Canada',42:'Glico Running Man sign Dotonbori Osaka Japan'};
+let lotRows = [];
+function lotLog(id, values) {
+  const all = store.get(LOT_TEST_KEY) || {};
+  all[id] = Object.assign({}, all[id], values);
+  store.set(LOT_TEST_KEY, all);
+  renderLot();
+}
+function renderLot() {
+  const list = $('#lot-select'), previous = list.value;
+  const logs = store.get(LOT_TEST_KEY) || {};
+  list.replaceChildren(...lotRows.map(r => new Option(r.id + ' — ' + r.name + ' · ' + r.city + (logs[r.id]?.visual === true ? ' ✓' : logs[r.id]?.visual === false ? ' ✗' : ''), String(r.id))));
+  if (lotRows.some(r => String(r.id) === previous)) list.value = previous;
+  const r = lotRows.find(x => String(x.id) === list.value);
+  const v = r && logs[r.id] || {};
+  $('#lot-summary').textContent = Object.values(logs).filter(x=>x.visual===true).length + '/50 validés visuellement sur cet appareil';
+  $('#lot-status').textContent = r ? r.rarity + ' · ' + ['easy','normal','hard'].map((d,i)=>['Facile','Normal','Difficile'][i]+': '+(v[d] || 'non testé')).join(' · ') + (v.visual===true?' · Visible confirmé':v.visual===false?' · À revoir':'') : '';
+}
+async function openLot() {
+  try {
+    if (!lotRows.length) {
+      const res = await fetch('review/lot-01.json');
+      if (!res.ok) throw Error('Catalogue inaccessible');
+      lotRows = await res.json();
+      if (!Array.isArray(lotRows) || lotRows.length !== 50) throw Error('Catalogue incomplet');
+    }
+    renderLot();
+    if (!$('#lot-dialog').open) $('#lot-dialog').showModal();
+  } catch(e) { homeError(e.message); }
+}
+async function resolveLot(r) {
+  const [lang,title] = r.wiki.startsWith('fr:') ? ['fr',r.wiki.slice(3)] : ['en',r.wiki];
+  const query = new URLSearchParams({action:'query',prop:'coordinates|extracts',exintro:'1',explaintext:'1',exsentences:'3',redirects:'1',format:'json',origin:'*',titles:title});
+  let page = {};
+  try {
+    const response = await fetch('https://'+lang+'.wikipedia.org/w/api.php?'+query,{signal:AbortSignal.timeout(10000)});
+    page = Object.values((await response.json()).query?.pages || {})[0] || {};
+  } catch(e) {}
+  let coord = page.coordinates?.[0], source = 'Wikipédia — coordonnées à confirmer';
+  if (!coord || LOT_SPECIAL[r.id]) {
+    const geo = new google.maps.Geocoder();
+    const response = await geo.geocode({address:LOT_SPECIAL[r.id] || r.name+', '+r.city+', '+r.country});
+    const result = response.results?.[0];
+    if (!result || result.partial_match || !result.address_components?.some(x=>x.types.includes('country') && x.short_name.toLowerCase()===LOT_CC[r.country])) throw Error('Localisation exacte non résolue');
+    if (!result.types.some(x=>['point_of_interest','establishment','premise','tourist_attraction','street_address'].includes(x))) throw Error('Localisation trop imprécise');
+    coord = {lat:result.geometry.location.lat(),lon:result.geometry.location.lng()};
+    source = 'Google Geocoding — '+result.formatted_address;
+  }
+  if (!Number.isFinite(coord.lat)||!Number.isFinite(coord.lon)) throw Error('Coordonnées indisponibles');
+  const m = {id:'lot01-'+r.id,cc:LOT_CC[r.country],lat:coord.lat,lng:coord.lon,r:120,w:25,h:30,wiki:r.wiki,name:{fr:r.name,en:title},city:{fr:r.city,en:r.city},story:{fr:r.feature,en:page.extract||title},hints:{fr:[r.feature,r.city,'Cherche depuis la voie publique.'],en:[title,r.city,'Look from a public street.']}};
+  return {m,source};
+}
+async function lotTarget(m) {
+  const src = google.maps.StreetViewSource;
+  if (!src.GOOGLE) throw Error('Filtre des panoramas Google indisponible');
+  const result = await S.sv.getPanorama({location:{lat:m.lat,lng:m.lng},radius:m.r,sources:[src.GOOGLE,src.OUTDOOR],preference:google.maps.StreetViewPreference.NEAREST});
+  const data=result.data, loc=data?.location;
+  if (!loc?.pano || !data.links?.length) throw Error('Aucun panorama Google relié à proximité');
+  const pos={lat:loc.latLng.lat(),lng:loc.latLng.lng()};
+  if (MON.distance(pos,m)>m.r) throw Error('Panorama trop éloigné');
+  return {pano:loc.pano,h:Math.round(MON.bearing(pos,m)),p:0,fov:90};
+}
+async function lotSpawn(m,diff) {
+  const src=google.maps.StreetViewSource;
+  const ranges={easy:[500,1100],normal:[1000,2200],hard:[2000,4000]};
+  const [min,max]=ranges[diff];
+  for(let i=0;i<12;i++){
+    try {
+      const result=await S.sv.getPanorama({location:MON.spawnCandidate(m,diff),radius:400,sources:[src.GOOGLE,src.OUTDOOR],preference:google.maps.StreetViewPreference.NEAREST});
+      const data=result.data,loc=data?.location;
+      if(!loc?.pano||!data.links?.length)continue;
+      const pos={lat:loc.latLng.lat(),lng:loc.latLng.lng()}, distance=MON.distance(pos,m)-m.r;
+      if(distance<min||distance>max)continue;
+      return {pano:loc.pano,lat:pos.lat,lng:pos.lng,h:Math.round(Math.random()*360)};
+    }catch(e){if(!String(e?.code||e?.status||e).includes('ZERO_RESULTS'))throw e;}
+  }
+  throw Error('Aucun départ Google relié trouvé dans cette plage (12 essais)');
+}
+async function startLot(checkAll=false) {
+  if (!checkIdentity()) { $('#lot-dialog').close(); return; }
+  const r=lotRows.find(x=>String(x.id)===$('#lot-select').value), diff=$('#lot-diff').value;
+  if(!r)return;
+  const buttons=[$('#lot-play'),$('#lot-check')]; buttons.forEach(b=>b.disabled=true);
+  try{
+    $('#lot-status').textContent='Recherche des coordonnées et panoramas…';
+    await loadMaps(S.key);initPano();
+    const {m,source}=await resolveLot(r);
+    const pic=await lotTarget(m);
+    lotLog(r.id,{coordinates:[m.lat,m.lng],source,target:'panorama relié trouvé'});
+    let spawn;
+    for(const d of checkAll?['easy','normal','hard']:[diff]){
+      try{const p=await lotSpawn(m,d);lotLog(r.id,{[d]:'départ trouvé'});if(d===diff)spawn=p;}
+      catch(e){lotLog(r.id,{[d]:'échec : '+e.message});if(!checkAll)throw e;}
+    }
+    if(checkAll)return;
+    store.del(SOLO_KEY);store.del(DUEL_KEY);S.duel=null;S.mode='solo';S.solo={diff,testId:r.id};
+    $('#lot-dialog').close();
+    await openRound({m,spawn,pic,startAt:0,tag:'TEST LOT 01 — '+r.rarity});
+  }catch(e){if($('#lot-dialog').open)$('#lot-status').textContent=e.message||String(e);else homeError(e.message||String(e));}
+  finally{buttons.forEach(b=>b.disabled=false);}
+}
 function initHome() {
   $('#m-name').value = localStorage.getItem(NAME_STORAGE) || '';
   readIdentity();
   initCollection();
+  $('#btn-lot-test').onclick = openLot;
+  $('#lot-close').onclick = () => $('#lot-dialog').close();
+  $('#lot-select').onchange = renderLot;
+  $('#lot-play').onclick = () => startLot(false);
+  $('#lot-check').onclick = () => startLot(true);
+  $('#lot-yes').onclick = () => { if(S.solo?.testId) lotLog(S.solo.testId,{visual:true}); openLot(); };
+  $('#lot-no').onclick = () => { if(S.solo?.testId) lotLog(S.solo.testId,{visual:false}); openLot(); };
   renderDex();
   renderResume();
   $('#m-name').addEventListener('change', readIdentity);
@@ -548,6 +658,7 @@ async function findMonumentView(m) {
 //  Manche (commune au solo et au duel)
 // ---------------------------------------------------------------------
 async function openRound({ m, spawn, pic = null, path = null, startAt, asked = 0, req = 0, found = null, view = null, tag = '' }) {
+  $('#lot-feedback').hidden = true;
   S.m = m; S.spawn = spawn; S.pic = pic; S.path = path || [[spawn.lat, spawn.lng]]; S.startAt = startAt; S.asked = asked; S.req = req; S.found = found; S.over = false;
   show('scr-game');
   loading(true, tr('Arrivée sur place…'));
@@ -787,6 +898,7 @@ function renderResultMap(m, spawn, lines) {
     .concat(lines.filter((l) => l.path && l.path.length).map((l) => `<span><i style="background:${l.color}"></i>${esc(l.name)} · ${fmtDist(MON.pathLength(l.path))}</span>`)).join('');
 }
 function saveBest(m, ms, shot) {
+  if (S.solo?.testId) return false;
   const best = store.get(BEST_KEY) || {};
   const isBest = !best[m.id] || ms < best[m.id];
   if (shot && shot.pano) {
@@ -829,7 +941,8 @@ function soloEnd(found) {
   stopRound();
   store.del(SOLO_KEY);
   const m = S.m;
-  $('#res-tag').textContent = tr('Solo');
+  $('#res-tag').textContent = S.solo?.testId ? 'TEST LOT 01' : tr('Solo');
+  $('#lot-feedback').hidden = !S.solo?.testId;
   $('#res-photos').innerHTML = found ? photoHtml(found, S.name) : '';
   if (found) {
     const pts = MON.soloPoints(found.ms, S.req);
@@ -845,13 +958,14 @@ function soloEnd(found) {
   $('#res-story').textContent = mText(m, 'story');
   renderWhere(m);
   renderResultMap(m, S.spawn, [{ path: S.path, color: '#e10600', name: S.name }]);
-  $('#btn-next').textContent = tr('Monument suivant');
+  $('#btn-next').textContent = S.solo?.testId ? 'Retour aux 50 tests' : tr('Monument suivant');
   $('#btn-next').hidden = false;
   $('#btn-next').disabled = false;
   $('#res-status').textContent = '';
   show('scr-result');
 }
 function onNext() {
+  if (!S.duel && S.solo?.testId) { goHome(); openLot(); return; }
   if (S.duel) { hostNextRound(); return; }
   startSolo(S.solo ? S.solo.diff : 'normal');
 }
@@ -873,7 +987,7 @@ function viewNow() {
   return { p: S.pano.getPano(), h: Math.round(pov.heading), t: Math.round(pov.pitch), z: Math.round(S.pano.getZoom() * 10) / 10 };
 }
 function saveAll() {
-  if (S.mode === 'solo' && !S.over && S.m && document.body.dataset.screen === 'scr-game') {
+  if (S.mode === 'solo' && !S.solo?.testId && !S.over && S.m && document.body.dataset.screen === 'scr-game') {
     store.set(SOLO_KEY, { m: S.m.id, diff: S.solo.diff, spawn: S.spawn, pic: S.pic, path: MON.simplifyPath(S.path, 1500), startAt: S.startAt || 0, asked: S.asked, req: S.req, view: S.startAt ? viewNow() : null, t: Date.now() });
   } else if (S.duel) saveDuel();
 }

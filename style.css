@@ -551,3 +551,10 @@ button.mon-detail-thumb:focus-visible { outline:2px solid var(--gold); outline-o
 #mon-photo-large { display:block; max-width:min(1100px,calc(100vw - 48px)); max-height:calc(100dvh - 110px); width:auto; height:auto; object-fit:contain; border-radius:8px; }
 #mon-photo-close { position:absolute; top:8px; right:8px; width:40px; height:40px; padding:0; font-size:1.65rem; line-height:1; background:#17191eeb; }
 #mon-photo-title { text-align:center; margin:0; font:700 1.15rem var(--display); }
+
+#btn-lot-test { margin-top:8px; border-color:var(--gold); color:var(--gold); }
+.lot-body { padding:16px; display:grid; gap:12px; overflow:auto; }
+.lot-body select { width:100%; min-width:0; }
+#lot-status { font-size:.85rem; color:var(--gold); overflow-wrap:anywhere; }
+#lot-feedback:not([hidden]) { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+#lot-feedback p { width:100%; }
