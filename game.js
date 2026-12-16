@@ -980,9 +980,110 @@ function caseNewspaper(found,total,g){
  const close=()=>{el.classList.add('out');setTimeout(()=>{el.hidden=true;el.classList.remove('in','out');el.innerHTML='';},700);};
  el.querySelector('.news-close').onclick=close;
 }
+// =====================================================================
+//  Mode Chasse aux indices : photo et ville au départ, aucun indice ne tombe avec le temps.
+//  4 indices sont cachés dans les rues autour du départ (cercles dorés sur la carte) :
+//  il faut aller les trouver dans Street View pour débloquer la suite.
+// =====================================================================
+const huntActive=()=>S.mode==='solo'?!!S.solo?.hunt:S.mode==='duel'&&!!S.duel?.cfg.hunt;
+const HUNT_N=4,HUNT_SEE_M=45,HUNT_NEAR_M=90;
+const HUNT_KINDS=[
+ {k:'affiche',name:'une affiche déchirée',svg:'<rect x="8" y="6" width="48" height="60" rx="2" fill="#efe2c3" stroke="#6b4b2d" stroke-width="2"/><path d="M8 52l10 6 8-7 10 8 8-6 12 7v6H8z" fill="#c9b58e"/><text x="32" y="26" text-anchor="middle" font-size="9" font-weight="900" fill="#a3170e">AVIS</text><path d="M16 34h32M16 40h26M16 46h30" stroke="#6b4b2d" stroke-width="2"/>'},
+ {k:'journal',name:'un journal oublié',svg:'<path d="M6 16h44v44H12a6 6 0 01-6-6z" fill="#ece6d8" stroke="#3a3530" stroke-width="2"/><path d="M50 16h8v38a6 6 0 01-6 6h-2z" fill="#d5cfbf" stroke="#3a3530" stroke-width="2"/><path d="M12 24h32M12 30h14M30 30h14M12 36h14M30 36h14M12 42h14M30 42h14M12 48h32" stroke="#3a3530" stroke-width="2"/>'},
+ {k:'craie',name:'une flèche à la craie',svg:'<rect x="4" y="10" width="56" height="50" rx="4" fill="#4a4a46"/><path d="M14 44l22-22M36 22h-12M36 22v12" stroke="#f4f1e8" stroke-width="4" stroke-linecap="round" fill="none"/><circle cx="46" cy="46" r="5" fill="none" stroke="#f4f1e8" stroke-width="2.5"/>'},
+ {k:'plan',name:'un plan annoté',svg:'<path d="M6 14l16-6 20 6 16-6v48l-16 6-20-6-16 6z" fill="#e8dcbc" stroke="#6b4b2d" stroke-width="2"/><path d="M22 8v48M42 14v48" stroke="#6b4b2d" stroke-width="1.5" opacity=".6"/><path d="M12 40q10-14 20-6t18-12" stroke="#a3170e" stroke-width="2.5" fill="none" stroke-dasharray="4 3"/><path d="M46 20l4 4m0-4l-4 4" stroke="#a3170e" stroke-width="2.5"/>'},
+];
+function huntFound(){S.huntFound=S.huntFound||[];return S.huntFound;}
+// Nombre d'indices visibles : le premier est donné au départ, chaque objet trouvé ou indice acheté ajoute le suivant
+function hintCount(){
+ if(huntActive())return Math.min(MON.HINTS.length,1+huntFound().length+(S.asked||0));
+ return MON.hintsUnlocked(hintEl(),S.asked);
+}
+// Points d'indices : un par quart de cercle, à 250–800 m du départ, jamais à moins de 200 m du monument
+async function prepareHuntClues(spawn,m){
+ if(Array.isArray(spawn.clues)&&spawn.clues.length)return spawn.clues;
+ const src=google.maps.StreetViewSource,base=Math.random()*360,clues=[];
+ for(let q=0;q<HUNT_N;q++){
+  for(let t=0;t<6;t++){
+   const target=MON.destination(spawn,base+q*90+(Math.random()*60-30),250+Math.random()*550);
+   try{
+    const {data}=await S.sv.getPanorama({location:target,radius:120,sources:[src.OUTDOOR||src.GOOGLE],preference:google.maps.StreetViewPreference.NEAREST});
+    const loc=data?.location;if(!loc?.pano||!(data.links&&data.links.length))continue;
+    const pos={pano:loc.pano,lat:+loc.latLng.lat().toFixed(6),lng:+loc.latLng.lng().toFixed(6),k:q};
+    if(MON.distance(pos,m)<200||MON.distance(pos,spawn)<150||clues.some(c=>MON.distance(c,pos)<200))continue;
+    clues.push(pos);break;
+   }catch(e){if(!String((e&&(e.code||e.status))||e).includes('ZERO_RESULTS'))throw e;}
+  }
+ }
+ if(clues.length<2)throw Error('Pas assez de rues autour du départ pour cacher les indices. Relance la partie.');
+ spawn.clues=clues;return clues;
+}
+function huntInfo(){
+ if(!huntActive()||!S.startAt||S.over||!S.spawn?.clues||!S.pano)return null;
+ const pos=panoPos();if(!pos)return null;
+ const heading=S.pano.getPov().heading||0,found=huntFound();
+ let best=null;
+ S.spawn.clues.forEach((c,i)=>{if(found.includes(i))return;const d=MON.distance(pos,c);if(!best||d<best.d)best={i,c,d};});
+ if(!best)return null;
+ best.delta=best.d<4?0:(MON.bearing(pos,best.c)-heading+540)%360-180;
+ best.half=Math.max(10,Math.min(60,MON.zoomToFov(S.pano.getZoom())/2));
+ return best;
+}
+function updateHunt(){
+ const info=huntInfo(),mk=$('#hunt-clue'),sig=$('#hunt-signal');
+ updateHuntMap();
+ if(!info){mk.hidden=true;sig.hidden=true;return;}
+ const visible=info.d<=HUNT_SEE_M&&(info.d<4||Math.abs(info.delta)<=info.half);
+ sig.hidden=info.d>HUNT_NEAR_M||visible;
+ sig.textContent=info.d<HUNT_SEE_M?'🔎 Un indice est tout près : tourne-toi':'🔎 Un indice traîne dans le coin…';
+ mk.hidden=!visible;
+ if(!visible){S.huntSeen=null;return;}
+ const kind=HUNT_KINDS[(info.c.k??info.i)%HUNT_KINDS.length];
+ if(mk.dataset.i!==String(info.i)){mk.dataset.i=String(info.i);mk.querySelector('svg').innerHTML=kind.svg;mk.querySelector('span').textContent='Ramasser '+kind.name;}
+ mk.style.left=(50+Math.max(-42,Math.min(42,info.delta/info.half*42)))+'%';
+ const scale=Math.max(.6,Math.min(1.3,22/Math.max(info.d,8)+.5));mk.style.setProperty('--s',scale.toFixed(2));
+ if(S.huntSeen!==info.i){S.huntSeen=info.i;sfx('bell');}
+}
+function pickHuntClue(){
+ const info=huntInfo();if(!info||info.d>HUNT_SEE_M)return;
+ const found=huntFound();if(found.includes(info.i))return;
+ found.push(info.i);
+ const kind=HUNT_KINDS[(info.c.k??info.i)%HUNT_KINDS.length];
+ sfx('found');
+ const n=hintCount(),h=MON.HINTS[n-1];
+ const what=!h?'':h.type==='text'?'« '+mText(S.m,'hints')[h.i]+' »':h.type==='distance'?'la distance jusqu’au monument':h.type==='compass'?'la direction du monument sur la boussole':'la zone du monument sur ta carte';
+ $('#hunt-pop-title').textContent='Tu as trouvé '+kind.name+' !';
+ $('#hunt-pop-text').textContent=what?'Nouvel indice : '+what:'Tous les indices sont déjà débloqués.';
+ $('#hunt-pop-count').textContent=found.length+' / '+S.spawn.clues.length+' indices trouvés';
+ const pop=$('#hunt-pop');pop.hidden=false;pop.classList.remove('show');void pop.offsetWidth;pop.classList.add('show');
+ clearTimeout(S.huntPopT);S.huntPopT=setTimeout(()=>{pop.hidden=true;},6500);
+ renderHints();updateHunt();saveAll();if(S.duel)sendState(true);
+}
+function updateHuntMap(){
+ const on=huntActive()&&!!S.map&&!!S.spawn?.clues&&!S.over&&!!S.startAt;
+ S.huntCircles=S.huntCircles||[];
+ if(!on){S.huntCircles.forEach(c=>c&&c.setMap(null));S.huntCircles=[];return;}
+ const found=huntFound();
+ S.spawn.clues.forEach((c,i)=>{
+  const done=found.includes(i);
+  if(S.huntCircles[i]&&S.huntCircles[i].__done===done)return;
+  if(S.huntCircles[i])S.huntCircles[i].setMap(null);
+  // Cercle décalé autour de l'indice : on sait où chercher, pas exactement où il est
+  const rnd=seeded('h'+c.pano),center=done?c:MON.destination(c,rnd()*360,rnd()*45);
+  S.huntCircles[i]=new google.maps.Circle({map:S.map,center,radius:done?18:70,strokeColor:done?'#3ecf6e':'#ffc43d',strokeWeight:2,strokeOpacity:.95,fillColor:done?'#3ecf6e':'#ffc43d',fillOpacity:done?.35:.12,clickable:false});
+  S.huntCircles[i].__done=done;
+ });
+}
+function huntResultLine(){
+ if(!huntActive()||!S.spawn?.clues)return '';
+ return `<p class="hunt-res">🔎 ${huntFound().length} / ${S.spawn.clues.length} indices trouvés dans la rue${S.req?` · ${S.req} acheté(s)`:''}</p>`;
+}
 function initCase(){
  renderCaseHome();
  $('#btn-case-solo').onclick=()=>{if(checkIdentity())startSolo($('#solo-diff').value,true);};
+ $('#btn-hunt-solo').onclick=()=>{if(checkIdentity())startSolo($('#solo-diff').value,false,true);};
+ $('#btn-hunt-duel').onclick=()=>{if(checkIdentity())createRoom(false,true);};
+ $('#hunt-clue').onclick=pickHuntClue;
  $('#btn-case-duel').onclick=()=>{if(checkIdentity())createRoom(true);};
  $('#case-files').onclick=e=>{const b=e.target.closest('[data-proof]');if(b&&!b.disabled)selectCaseProof(+b.dataset.proof);};
  $('#case-decode').onclick=()=>setLens(!S.lensOn);
@@ -1123,9 +1224,9 @@ function initPano() {
   });
   S.pano.addListener('pov_changed', () => {
     if (S.povFrame) return;
-    S.povFrame = requestAnimationFrame(() => { S.povFrame = 0; updateCompass(); updateCaseEncounter(); });
+    S.povFrame = requestAnimationFrame(() => { S.povFrame = 0; updateCompass(); updateCaseEncounter(); updateHunt(); });
   });
-  S.pano.addListener('position_changed', () => { updateMarker(); renderHints(); recordPath(); updateCaseEncounter(); });
+  S.pano.addListener('position_changed', () => { updateMarker(); renderHints(); recordPath(); updateCaseEncounter(); updateHunt(); });
   initMinimap();
 }
 
@@ -1272,7 +1373,8 @@ async function findMonumentView(m) {
 // ---------------------------------------------------------------------
 //  Manche (commune au solo et au duel)
 // ---------------------------------------------------------------------
-async function openRound({ m, spawn, pic = null, path = null, startAt, asked = 0, req = 0, found = null, view = null, tag = '', caseData=null }) {
+async function openRound({ m, spawn, pic = null, path = null, startAt, asked = 0, req = 0, found = null, view = null, tag = '', caseData=null, huntFound=null }) {
+  S.huntFound=Array.isArray(huntFound)?huntFound.filter(Number.isInteger):[]; if(S.huntCircles){S.huntCircles.forEach(c=>c&&c.setMap(null));S.huntCircles=[];}
   S.caseData=Object.assign(newCase(),caseData||{}); $('#case-photo').removeAttribute('src'); delete $('#case-photo').dataset.case; $('#case-message').textContent=''; $('#case-choices').dataset.key='';$('#case-stamp').className='case-stamp'; $('#case-proof-title').textContent='Sélectionne une preuve'; $('#case-proof-text').textContent=''; $('#case-decoded').textContent=''; $('#case-decode').hidden=true;
   $('#lot-feedback').hidden = true;
   S.m = m; S.spawn = spawn; S.pic = pic; S.path = path || [[spawn.lat, spawn.lng]]; S.startAt = startAt; S.asked = asked; S.req = req; S.found = found; S.over = false;
@@ -1327,7 +1429,7 @@ function showIntro(first) {
   $('#intro-name').textContent = mText(m, 'name');
   $('#intro-city').textContent = mText(m, 'city');
   $('#intro-story').textContent = mText(m, 'story');
-  $('#intro-hint').textContent = mText(m, 'hints')[0];
+  $('#intro-hint').textContent = mText(m, 'hints')[0] + (huntActive() ? ' — Aucun autre indice ne tombera tout seul : ils sont cachés dans les rues autour de toi. Cherche les cercles dorés sur ta carte et ramasse ce que tu y trouves.' : '');
   const img = $('#intro-photo'), credit = $('#intro-credit');
   img.hidden = true;
   credit.hidden = true;
@@ -1387,8 +1489,16 @@ function tickRound() {
   if (!S.startAt) { $('#btn-hint').hidden = true; $('#hint-next').textContent = ''; return; }
   if(caseActive()&&caseState().stage<3){if(el>=MON.ROUND_MS)roundTimeout();return;}
   const hel = hintEl();
-  const n = MON.hintsUnlocked(hel, S.asked);
-  if (n !== S.shownHints) { if (S.shownHints && n > S.shownHints) toast('Nouvel indice !'); renderHints(); }
+  const n = hintCount();
+  if (n !== S.shownHints) { if (S.shownHints && n > S.shownHints && !huntActive()) toast('Nouvel indice !'); renderHints(); }
+  if (huntActive()) {
+    updateHunt();
+    const left = MON.HINTS.length - n, total = S.spawn?.clues?.length || HUNT_N;
+    $('#hint-next').textContent = left <= 0 ? tr('Tous les indices sont débloqués.') : `🔎 ${huntFound().length}/${total} indices trouvés · cherche les cercles dorés de ta carte`;
+    $('#btn-hint').hidden = left <= 0;
+    if (el >= MON.ROUND_MS) roundTimeout();
+    return;
+  }
   const next = MON.nextHintIn(hel, S.asked);
   $('#hint-next').textContent = next == null ? tr('Tous les indices sont débloqués.') : `${tr('Prochain indice dans')} ${MON.fmtClock(next * hintScale() + 999)}`;
   $('#btn-hint').hidden = next == null;
@@ -1397,7 +1507,7 @@ function tickRound() {
 function renderHints() {
   if (!S.m) return;
   if(caseActive()&&caseState().stage<3){$('#hint-list').replaceChildren();$('#compass-target').hidden=true;return;}
-  const n = MON.hintsUnlocked(hintEl(), S.asked);
+  const n = hintCount();
   S.shownHints = n;
   const pos = panoPos();
   const items = MON.HINTS.slice(0, n).map((h) => {
@@ -1415,7 +1525,7 @@ function renderHints() {
     S.zone = new google.maps.Circle({ map: S.map, center: z.center, radius: z.radius, strokeColor: '#ff3b3b', strokeWeight: 2, fillColor: '#ff3b3b', fillOpacity: 0.12, clickable: false });
     S.map.setZoom(15);
   }
-  $('#btn-hint').textContent = tr(S.duel ? 'Indice maintenant (pour vous deux)' : 'Indice maintenant (−250 pts)');
+  $('#btn-hint').textContent = huntActive() ? (S.duel ? 'Acheter un indice (pour vous deux)' : 'Acheter un indice (−250 pts)') : tr(S.duel ? 'Indice maintenant (pour vous deux)' : 'Indice maintenant (−250 pts)');
   updateCompass();
 }
 // Même cercle chez les deux joueurs : hasard tiré du monument et de l'heure de départ
@@ -1458,8 +1568,11 @@ function updateCompass() {
 function askHint() {
   if (!S.startAt) return;
   const el = hintEl();
-  if (MON.nextHintIn(el, S.asked) == null) return;
-  S.asked = MON.hintsUnlocked(el, S.asked); // le prochain indice tout de suite
+  if (huntActive()) { if (hintCount() >= MON.HINTS.length) return; S.asked = (S.asked || 0) + 1; }
+  else {
+    if (MON.nextHintIn(el, S.asked) == null) return;
+    S.asked = MON.hintsUnlocked(el, S.asked); // le prochain indice tout de suite
+  }
   S.req = (S.req || 0) + 1;                   // en solo : 250 points de moins par indice demandé
   if (S.duel) { S.duel.asked[S.duel.round] = S.asked; S.duel.net.send({ t: 'hint', r: S.duel.round, n: S.asked }, true); }
   renderHints();
@@ -1497,7 +1610,7 @@ function roundTimeout() {
   if (S.over) return;
   if (S.duel) { S.duel.timeout[S.duel.round] = true; endDuelRound(); } else soloEnd(null);
 }
-function stopRound() { ambient(null); if(S.witnessZone){S.witnessZone.setMap(null);S.witnessZone=null;} if($('#case-street-dialog').open)$('#case-street-dialog').close(); if($('#case-dialog').open)$('#case-dialog').close(); S.over = true; clearInterval(S.tick); $('#intro').hidden = true; }
+function stopRound() { $('#hunt-clue').hidden=true;$('#hunt-signal').hidden=true;$('#hunt-pop').hidden=true; ambient(null); if(S.witnessZone){S.witnessZone.setMap(null);S.witnessZone=null;} if($('#case-street-dialog').open)$('#case-street-dialog').close(); if($('#case-dialog').open)$('#case-dialog').close(); S.over = true; clearInterval(S.tick); $('#intro').hidden = true; }
 function quitGame() {
   if (S.duel) {
     // Adversaire parti ou injoignable : on sort tout de suite, sans question.
@@ -1565,9 +1678,9 @@ function saveBest(m, ms, shot) {
 // ---------------------------------------------------------------------
 //  Solo
 // ---------------------------------------------------------------------
-async function startSolo(diff, investigation=false) {
+async function startSolo(diff, investigation=false, hunt=false) {
   store.del(DUEL_KEY);
-  S.duel = null; S.mode = 'solo'; S.solo = { diff, investigation }; S.caseData=newCase();
+  S.duel = null; S.mode = 'solo'; S.solo = { diff, investigation, hunt }; S.caseData=newCase(); S.huntFound=[];
   try {
     loading(true, tr('Tirage du monument…'));
     await loadMaps(S.key);
@@ -1578,6 +1691,7 @@ async function startSolo(diff, investigation=false) {
     const m = byId(id);
     const [spawn, pic] = await Promise.all([findSpawn(m, diff), findMonumentView(m)]);
     if(investigation)await prepareCaseWitness(spawn,m);
+    if(hunt){loading(true,'On cache les indices dans le quartier…');await prepareHuntClues(spawn,m);}
     await openRound({ m, spawn, pic, startAt: 0, tag: tr('Solo') });
     saveAll();
   } catch (e) { homeError(e.message || String(e)); }
@@ -1591,10 +1705,11 @@ function soloEnd(found) {
   stopRound();
   store.del(SOLO_KEY);
   const m = S.m;
-  $('#res-tag').textContent = S.solo?.investigation?'ENQUÊTE · SOLO':S.solo?.testId ? 'TEST LOT 01' : tr('Solo');
+  $('#res-tag').textContent = S.solo?.investigation?'ENQUÊTE · SOLO':S.solo?.hunt?'CHASSE AUX INDICES · SOLO':S.solo?.testId ? 'TEST LOT 01' : tr('Solo');
   $('#lot-feedback').hidden = !S.solo?.testId;
   $('#res-photos').innerHTML = found ? photoHtml(found, S.name) : '';
   const caseMs = caseReport(found);
+  if (huntActive()) { const b = $('#res-case'); b.hidden = false; b.innerHTML = huntResultLine(); }
   if (found) {
     const pts = MON.soloPoints(caseMs ?? found.ms, S.req);
     const best = saveBest(m, found.ms, found.shot);
@@ -1619,7 +1734,7 @@ function onNext() {
   if (!S.duel && S.solo?.investigation) { goHome(); return; }
   if (!S.duel && S.solo?.testId) { goHome(); openLot(); return; }
   if (S.duel) { hostNextRound(); return; }
-  startSolo(S.solo ? S.solo.diff : 'normal');
+  startSolo(S.solo ? S.solo.diff : 'normal', false, !!S.solo?.hunt);
 }
 function loadSolo() {
   const s = store.get(SOLO_KEY);
@@ -1627,9 +1742,9 @@ function loadSolo() {
 }
 async function resumeSolo(s) {
   if (!checkIdentity()) return;
-  S.duel = null; S.mode = 'solo'; S.solo = { diff: s.diff, investigation:!!s.investigation };
+  S.duel = null; S.mode = 'solo'; S.solo = { diff: s.diff, investigation:!!s.investigation, hunt:!!s.hunt }; S.huntFound = Array.isArray(s.huntFound) ? s.huntFound : [];
   try {
-    await openRound({ m: byId(s.m), spawn: s.spawn, pic: s.pic || null, path: s.path || null, startAt: s.startAt || 0, asked: s.asked, req: s.req, view: s.view, tag: tr('Solo'), caseData:s.caseData });
+    await openRound({ m: byId(s.m), spawn: s.spawn, pic: s.pic || null, path: s.path || null, startAt: s.startAt || 0, asked: s.asked, req: s.req, view: s.view, tag: tr('Solo'), caseData:s.caseData, huntFound:s.huntFound });
     toast('Partie reprise là où tu l\'avais laissée.');
   } catch (e) { homeError(e.message || String(e)); }
 }
@@ -1640,7 +1755,7 @@ function viewNow() {
 }
 function saveAll() {
   if (S.mode === 'solo' && !S.solo?.testId && !S.over && S.m && document.body.dataset.screen === 'scr-game') {
-    store.set(SOLO_KEY, { m: S.m.id, diff: S.solo.diff, investigation:!!S.solo.investigation, caseData:caseActive()?S.caseData:null, spawn: S.spawn, pic: S.pic, path: MON.simplifyPath(S.path, 1500), startAt: S.startAt || 0, asked: S.asked, req: S.req, view: S.startAt ? viewNow() : null, t: Date.now() });
+    store.set(SOLO_KEY, { m: S.m.id, diff: S.solo.diff, investigation:!!S.solo.investigation, hunt:!!S.solo.hunt, huntFound: S.huntFound || [], caseData:caseActive()?S.caseData:null, spawn: S.spawn, pic: S.pic, path: MON.simplifyPath(S.path, 1500), startAt: S.startAt || 0, asked: S.asked, req: S.req, view: S.startAt ? viewNow() : null, t: Date.now() });
   } else if (S.duel) saveDuel();
 }
 
@@ -1673,11 +1788,11 @@ function connectDuel(d) {
   d.hb = setInterval(() => sendState(), 3000);
   sendState(true);
 }
-function createRoom(investigation=false) {
+function createRoom(investigation=false, hunt=false) {
   leaveDuel(false);
   S.duel = newDuel('host', randomCode());
   S.mode = 'duel';
-  S.duel.cfg.investigation=investigation; S.duel.cfg.rounds=investigation?1:3;
+  S.duel.cfg.investigation=investigation; S.duel.cfg.hunt=hunt; S.duel.cfg.rounds=investigation?1:3;
   $('#duel-rounds').value = investigation?'1':'3'; $('#duel-rounds').disabled=investigation;
   $('#duel-diff').value = 'normal';
   connectDuel(S.duel);
@@ -1719,7 +1834,8 @@ function renderLobby() {
   $('#lobby-players').innerHTML = host ? meRow + oppRow : oppRow + meRow;
   $('#lobby-host').hidden = !host;
   $('#btn-go').disabled = !d.opp.name || d.launching;
-  $('#case-lobby-label').hidden=!d.cfg.investigation;
+  $('#case-lobby-label').hidden=!d.cfg.investigation&&!d.cfg.hunt;
+  $('#case-lobby-label').textContent=d.cfg.hunt?'Chasse aux indices · 4 indices cachés dans la rue à chaque manche':'Enquête · Dossier · Une manche';
   $('#lobby-status').textContent = host
     ? tr(d.opp.name ? 'Tout le monde est là : lance la partie !' : 'Envoie le lien (ou le code) à ton adversaire et garde cette page ouverte.')
     : `${tr('En attente que l\'hôte lance la partie…')} (${tr('manches')} : ${d.cfg.rounds})`;
@@ -1727,10 +1843,10 @@ function renderLobby() {
 
 function packState() {
   const d = S.duel, r = d.round;
-  const o = { t: 'st', name: S.name, r, found: d.found, asked: d.asked, ready: d.ready, investigationProgress:caseProgress() };
+  const o = { t: 'st', name: S.name, r, found: d.found, asked: d.asked, ready: d.ready, investigationProgress:caseProgress(), hunt: huntActive() ? huntFound().length : undefined };
   if (d.role === 'host') {
     o.cfg = d.cfg;
-    o.rounds = d.rounds.map((x) => ({ m: x.m, s: [x.spawn.pano, x.spawn.lat, x.spawn.lng, x.spawn.h, x.spawn.witness||null], v: x.pic ? [x.pic.pano, x.pic.h, x.pic.p, x.pic.fov] : null }));
+    o.rounds = d.rounds.map((x) => ({ m: x.m, s: [x.spawn.pano, x.spawn.lat, x.spawn.lng, x.spawn.h, x.spawn.witness||null, x.spawn.clues||null], v: x.pic ? [x.pic.pano, x.pic.h, x.pic.p, x.pic.fov] : null }));
     if (r && d.startAt[r]) o.el = Date.now() - d.startAt[r];
   }
   return o;
@@ -1759,6 +1875,7 @@ function onDuelMsg(m) {
     if (m.r === d.round && document.body.dataset.screen === 'scr-result') renderDuelResult();
   }
   if (m.t === 'st') {
+    if(Number.isFinite(m.hunt)&&m.r===d.round)d.opp.hunt=Math.max(0,Math.min(6,m.hunt|0));
     if(m.investigationProgress&&m.r===d.round)d.opp.investigationProgress={stage:Math.max(0,Math.min(3,+m.investigationProgress.stage||0)),proofs:Math.max(0,Math.min(4,+m.investigationProgress.proofs||0))};
     for (const [r, f] of Object.entries(m.found || {})) mergeFound(+r, f);
     for (const [r, n] of Object.entries(m.asked || {})) mergeAsked(+r, n);
@@ -1799,9 +1916,9 @@ function mergeAsked(r, n) {
 // Invité : l'hôte décide de la config, des manches et de l'horloge
 function guestSync(m) {
   const d = S.duel;
-  if (m.cfg) d.cfg = { investigation:!!m.cfg.investigation, rounds: [1, 3, 5].includes(+m.cfg.rounds) ? +m.cfg.rounds : 3, diff: m.cfg.diff in { easy: 1, normal: 1, hard: 1 } ? m.cfg.diff : 'normal' };
+  if (m.cfg) d.cfg = { investigation:!!m.cfg.investigation, hunt:!!m.cfg.hunt, rounds: [1, 3, 5].includes(+m.cfg.rounds) ? +m.cfg.rounds : 3, diff: m.cfg.diff in { easy: 1, normal: 1, hard: 1 } ? m.cfg.diff : 'normal' };
   if (Array.isArray(m.rounds)) {
-    const rounds = m.rounds.map((x) => (x && byId(x.m) && Array.isArray(x.s) ? { m: x.m, spawn: { pano: String(x.s[0]), lat: +x.s[1], lng: +x.s[2], h: +x.s[3] || 0, witness:x.s[4]&&Number.isFinite(x.s[4].lat)&&Number.isFinite(x.s[4].lng)?x.s[4]:null }, pic: Array.isArray(x.v) ? { pano: String(x.v[0]), h: +x.v[1] || 0, p: +x.v[2] || 0, fov: +x.v[3] || 60 } : null } : null));
+    const rounds = m.rounds.map((x) => (x && byId(x.m) && Array.isArray(x.s) ? { m: x.m, spawn: { pano: String(x.s[0]), lat: +x.s[1], lng: +x.s[2], h: +x.s[3] || 0, witness:x.s[4]&&Number.isFinite(x.s[4].lat)&&Number.isFinite(x.s[4].lng)?x.s[4]:null, clues:Array.isArray(x.s[5])?x.s[5].filter(c=>c&&Number.isFinite(c.lat)&&Number.isFinite(c.lng)).slice(0,6).map(c=>({pano:String(c.pano||''),lat:+c.lat,lng:+c.lng,k:+c.k||0})):null }, pic: Array.isArray(x.v) ? { pano: String(x.v[0]), h: +x.v[1] || 0, p: +x.v[2] || 0, fov: +x.v[3] || 60 } : null } : null));
     if (rounds.every(Boolean) && rounds.length >= d.rounds.length) d.rounds = rounds;
   }
   const r = m.r | 0;
@@ -1815,7 +1932,7 @@ function guestSync(m) {
 async function hostStart() {
   const d = S.duel;
   if (!d || d.role !== 'host' || d.launching) return;
-  d.cfg = { investigation:!!d.cfg.investigation, rounds: d.cfg.investigation?1:+$('#duel-rounds').value, diff: $('#duel-diff').value };
+  d.cfg = { investigation:!!d.cfg.investigation, hunt:!!d.cfg.hunt, rounds: d.cfg.investigation?1:+$('#duel-rounds').value, diff: $('#duel-diff').value };
   await hostPrepareRound(1);
 }
 async function hostPrepareRound(r) {
@@ -1835,6 +1952,7 @@ async function hostPrepareRound(r) {
     const m = byId(d.order[r - 1]);
     const [spawn, pic] = await Promise.all([findSpawn(m, d.cfg.diff), findMonumentView(m)]);
     if(d.cfg.investigation)await prepareCaseWitness(spawn,m);
+    if(d.cfg.hunt)await prepareHuntClues(spawn,m);
     d.rounds[r - 1] = { m: m.id, spawn, pic };
     d.launching = false;
     await playDuelRound(r);
@@ -1863,7 +1981,7 @@ async function playDuelRound(r) {
   const done = d.found[r] || d.opp.found[r] || d.timeout[r] || (d.startAt[r] && Date.now() - d.startAt[r] >= MON.ROUND_MS);
   const view = d.view && d.view.r === r ? d.view : null;
   try {
-    await openRound({ m: byId(x.m), spawn: x.spawn, pic: x.pic || null, path: d.path[r] || null, startAt: d.startAt[r] || 0, asked: Math.max(d.asked[r] || 0, d.opp.asked[r] || 0), found: d.found[r] || null, view, caseData:d.caseData||null, tag: `${tr('Duel')} · ${tr('manche')} ${r}/${d.cfg.rounds}` });
+    await openRound({ m: byId(x.m), spawn: x.spawn, pic: x.pic || null, path: d.path[r] || null, startAt: d.startAt[r] || 0, asked: Math.max(d.asked[r] || 0, d.opp.asked[r] || 0), found: d.found[r] || null, view, caseData:d.caseData||null, huntFound:d.huntSave&&d.huntSave.r===r?d.huntSave.f:null, tag: `${tr('Duel')} · ${tr('manche')} ${r}/${d.cfg.rounds}` });
   } catch (e) { toast(e.message || String(e), 4000); }
   $('#hud-round').textContent = `${tr('Manche')} ${r}/${d.cfg.rounds}`;
   $('#hud-opp').hidden = false;
@@ -1928,7 +2046,7 @@ function renderDuelResult() {
   const w = MON.roundWinner(host, guest);
   const iWon = w && w === d.role;
   const oppName = d.opp.name || tr('Ton adversaire');
-  $('#res-tag').textContent = d.cfg.investigation?'ENQUÊTE · DUEL':`${tr('Duel')} · ${tr('manche')} ${r}/${d.cfg.rounds}`;
+  $('#res-tag').textContent = d.cfg.investigation?'ENQUÊTE · DUEL':d.cfg.hunt?`CHASSE AUX INDICES · ${tr('manche')} ${r}/${d.cfg.rounds}`:`${tr('Duel')} · ${tr('manche')} ${r}/${d.cfg.rounds}`;
   if (!w) {
     $('#res-title').textContent = tr('Personne ne l\'a trouvé !');
     $('#res-sub').innerHTML = `${esc(tr('Le monument était ici :'))} <a href="${mapsLink(m)}" target="_blank" rel="noopener">${esc(mText(m, 'name'))}</a>`;
@@ -1942,6 +2060,7 @@ function renderDuelResult() {
   if (mine) saveBest(m, mine.ms, mine.shot);
   $('#res-photos').innerHTML = photoHtml(mine, S.name) + photoHtml(theirs, oppName);
   caseReport(mine);
+  if (huntActive()) { const b = $('#res-case'); b.hidden = false; b.innerHTML = huntResultLine(); }
   const sc = duelScores();
   const last = r >= d.cfg.rounds;
   let final = '';
@@ -1965,7 +2084,7 @@ function renderOpp() {
   if (!d || !d.round) return;
   const r = d.round;
   const away = d.opp.left || Date.now() - d.opp.seen > 20000;
-  const st = d.opp.found[r] ? tr('a trouvé !') : away ? tr('déconnecté…') : d.cfg.investigation ? ((d.opp.investigationProgress?.stage||0)+'/3 déductions · '+(d.opp.investigationProgress?.proofs||0)+'/4 preuves') : tr('cherche…');
+  const st = d.opp.found[r] ? tr('a trouvé !') : away ? tr('déconnecté…') : d.cfg.investigation ? ((d.opp.investigationProgress?.stage||0)+'/3 déductions · '+(d.opp.investigationProgress?.proofs||0)+'/4 preuves') : d.cfg.hunt ? ('🔎 '+(d.opp.hunt||0)+'/'+(S.spawn?.clues?.length||HUNT_N)+' indices') : tr('cherche…');
   const sc = duelScores();
   $('#hud-opp').innerHTML = `<i class="dot${away ? ' off' : ''}"></i>${esc(d.opp.name || tr('Adversaire'))} <small>${esc(st)}</small> <b>${sc.my}–${sc.opp}</b>`;
 }
@@ -1979,7 +2098,7 @@ function saveDuel() {
   store.set(DUEL_KEY, {
     code: d.code, role: d.role, id: d.id, oppName: d.opp.name, cfg: d.cfg, rounds: d.rounds, order: d.order, round: d.round,
     startAt: d.startAt, synced: d.synced, found: d.found, asked: d.asked, timeout: d.timeout, ready: d.ready, path: Object.fromEntries(Object.entries(d.path).map(([k, v]) => [k, MON.simplifyPath(v, 800)])), oppPath: d.opp.path, oppFound: d.opp.found, oppAsked: d.opp.asked, oppReady: d.opp.ready,
-    view: d.view, caseData:d.cfg.investigation?S.caseData:null, t: Date.now(),
+    view: d.view, caseData:d.cfg.investigation?S.caseData:null, huntFound:d.cfg.hunt?{ r: d.round, f: S.huntFound || [] }:null, t: Date.now(),
   });
 }
 function loadDuel() {
@@ -1990,7 +2109,7 @@ async function rejoinDuel(s) {
   if (!checkIdentity()) return;
   leaveDuel(false);
   const d = newDuel(s.role, s.code, s.id);
-  Object.assign(d, { caseData:s.caseData, cfg: s.cfg, rounds: s.rounds || [], order: s.order, startAt: s.startAt || {}, synced: s.synced || {}, found: s.found || {}, asked: s.asked || {}, timeout: s.timeout || {}, ready: s.ready || {}, path: s.path || {}, view: s.view });
+  Object.assign(d, { huntSave:s.huntFound, caseData:s.caseData, cfg: s.cfg, rounds: s.rounds || [], order: s.order, startAt: s.startAt || {}, synced: s.synced || {}, found: s.found || {}, asked: s.asked || {}, timeout: s.timeout || {}, ready: s.ready || {}, path: s.path || {}, view: s.view });
   Object.assign(d.opp, { name: s.oppName || '', found: s.oppFound || {}, asked: s.oppAsked || {}, ready: s.oppReady || {}, path: s.oppPath || {}, seen: Date.now() });
   S.duel = d;
   S.mode = 'duel';
