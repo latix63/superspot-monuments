@@ -158,7 +158,7 @@ function openMonumentDetail(m) {
   const row = (k,v) => '<div class="mon-spec"><dt>' + esc(k) + '</dt><dd>' + esc(v) + '</dd></div>';
   $('#monument-detail-title').textContent = title;
   $('#close-monument-detail').textContent = dexLabel('Fermer','Close');
-  body.innerHTML = '<header class="mon-detail-head"><div class="mon-detail-thumb"><img id="mon-detail-image" alt="' + esc(title) + '" referrerpolicy="no-referrer" hidden><span id="mon-detail-image-status">' + esc(dexLabel('Photo en cours de chargement…','Loading photo…')) + '</span></div><div><div class="mon-detail-country"><img src="' + flagUrl(m.cc) + '" alt="" width="24" height="16"> ' + esc(countryName(m.cc)) + '</div><h2>' + esc(title) + '</h2><strong>' + esc(dexLabel('Monument photographié','Monument photographed')) + '</strong></div></header>' +
+  body.innerHTML = '<header class="mon-detail-head"><button type="button" class="mon-detail-thumb" id="mon-detail-zoom" disabled aria-label="' + esc(dexLabel('Agrandir la photo','Enlarge photo')) + '"><img id="mon-detail-image" alt="' + esc(title) + '" referrerpolicy="no-referrer" hidden><span id="mon-detail-image-status">' + esc(dexLabel('Photo en cours de chargement…','Loading photo…')) + '</span><span class="mon-zoom-icon" aria-hidden="true">&#x26F6;</span></button><div><div class="mon-detail-country"><img src="' + flagUrl(m.cc) + '" alt="" width="24" height="16"> ' + esc(countryName(m.cc)) + '</div><h2>' + esc(title) + '</h2><strong>' + esc(dexLabel('Monument photographié','Monument photographed')) + '</strong></div></header>' +
     '<dl class="mon-specs">' + row(dexLabel('Ville','City'),mText(m,'city')) + row(dexLabel('Pays','Country'),countryName(m.cc)) + row(dexLabel('Meilleur temps','Best time'),MON.fmtClock(best[m.id])) + '</dl>' +
     '<h3>' + dexLabel('Fiche technique','Fact sheet') + '</h3><dl class="mon-specs" id="mon-wiki-specs">' + (m.facts || []).map(f => row(...(f[LNG] || f.en))).join('') + '</dl>' +
     '<h3>' + dexLabel('Histoire','History') + '</h3><p id="mon-wiki-intro">' + esc(mText(m,'story')) + '</p>' +
@@ -181,10 +181,10 @@ function openMonumentDetail(m) {
   const current = () => dialog.open && dialog.dataset.monument === m.id;
   const showImage = src => {
     if (!current()) return;
-    const img = $('#mon-detail-image'), status = $('#mon-detail-image-status');
+    const img = $('#mon-detail-image'), status = $('#mon-detail-image-status'), zoom = $('#mon-detail-zoom');
     if (!src) { if (img.hidden) status.textContent = dexLabel('Photo indisponible','Photo unavailable'); return; }
-    img.onload = () => { if (current()) {img.hidden = false;status.hidden = true;} };
-    img.onerror = () => { if (current()) {img.hidden = true;status.hidden = false;status.textContent = dexLabel('Photo indisponible','Photo unavailable');} };
+    img.onload = () => { if (current()) {img.hidden = false;status.hidden = true;zoom.disabled = false;} };
+    img.onerror = () => { if (current()) {img.hidden = true;status.hidden = false;zoom.disabled = true;status.textContent = dexLabel('Photo indisponible','Photo unavailable');} };
     img.src = src;
   };
   wikiPhoto(m).then(showImage);
@@ -258,6 +258,22 @@ function initCollection() {
   };
   $('#close-dex').onclick = () => dialog.close();
   $('#close-monument-detail').onclick = () => $('#monument-detail').close();
+  const preview = $('#mon-photo-preview');
+  const large = $('#mon-photo-large');
+  $('#monument-detail-body').addEventListener('click', event => {
+    const trigger = event.target.closest('#mon-detail-zoom');
+    if (!trigger || trigger.disabled || preview.open) return;
+    const img = $('#mon-detail-image');
+    if (!img || img.hidden || !img.naturalWidth) return;
+    $('#mon-photo-title').textContent = img.alt;
+    $('#mon-photo-close').setAttribute('aria-label', dexLabel('Fermer la photo','Close photo'));
+    large.alt = img.alt;
+    large.src = img.currentSrc || img.src;
+    preview.showModal();
+  });
+  $('#mon-photo-close').onclick = () => preview.close();
+  preview.addEventListener('click', event => { if (event.target === preview) preview.close(); });
+  preview.addEventListener('close', () => { large.removeAttribute('src'); if ($('#monument-detail').open) $('#mon-detail-zoom')?.focus({preventScroll:true}); });
   $('#favorite-monument-detail').onclick = toggleMonumentFavorite;
   $('#dex-status').querySelector('[value="favorites"]').textContent = dexLabel('Mes favoris','My favorites');
 }
