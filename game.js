@@ -101,7 +101,7 @@ function dexCard(m, best) {
 const DEX_SHOTS_KEY = 'superspot.mon.shots';
 const dexLabel = (fr, en) => LNG === 'fr' ? fr : en;
 const dexWikiCache = new Map();
-// Read actual Wikipedia infobox values, not the approximate gameplay dimensions.
+// Wikipedia supplies image and history; fact sheets are stored in data.js.
 async function monumentWiki(m) {
   if (!m.wiki) return null;
   const [baseLang, baseTitle] = m.wiki.startsWith('fr:') ? ['fr', m.wiki.slice(3)] : ['en', m.wiki];
@@ -121,26 +121,7 @@ async function monumentWiki(m) {
   const j = await api(lang,{action:'query',prop:'extracts|pageimages|info',exintro:'1',explaintext:'1',piprop:'thumbnail',pithumbsize:'700',inprop:'url',redirects:'1',titles:title});
   const page = Object.values(j.query?.pages || {})[0];
   if (!page || page.missing !== undefined) throw Error('Wikipedia');
-  const result = {lang, url:page.fullurl || ('https://' + lang + '.wikipedia.org/wiki/' + encodeURIComponent(title.replace(/ /g,'_'))), image:page.thumbnail?.source, intro:page.extract, rows:[]};
-  try {
-    const parsed = await api(lang,{action:'parse',page:page.title,prop:'text',disableeditsection:'1',disablelimitreport:'1'});
-    const doc = new DOMParser().parseFromString(parsed.parse?.text?.['*'] || '', 'text/html');
-    const box = doc.querySelector('table.infobox, table.infobox_v2, table.infobox_v3');
-    const allowed = /^(?:architecte(?:s)?|architect(?:s)?|artiste|artist|sculpteur|sculptor|designer|concepteur|ingénieur|engineer|construction|date de construction|début de la construction|fin de la construction|construction started|construction start|completed|completion|date d.inauguration|inauguration|inauguré(?:e)?|opened|opening date|date|year|année|built|built in|established|création|date de création|style|style architectural|architectural style|type|catégorie|genre|material|materials|matériau(?:x)?|medium|height|hauteur|length|longueur|width|largeur|dimensions|weight|poids|function|fonction|destination initiale|destination actuelle|designation|classement|protection|statut patrimonial|heritage designation|owner|propriétaire|number of floors|étages|floor count)$/i;
-    const seen = new Set();
-    if (box) for (const row of box.querySelectorAll('tr')) {
-      if (row.closest('table') !== box) continue;
-      const cells = Array.from(row.children).filter(el => /^(TH|TD)$/.test(el.tagName));
-      if (cells.length !== 2) continue;
-      for (const el of cells) el.querySelectorAll('sup, .reference, .noprint, .mw-editsection, style, script').forEach(n => n.remove());
-      for (const br of cells[1].querySelectorAll('br')) br.replaceWith(' · ');
-      const label = cells[0].textContent.trim().replace(/\s+/g,' ').replace(/\s*[:：]$/, '');
-      const value = cells[1].textContent.trim().replace(/\s+/g,' ');
-      if (!allowed.test(label) || !value || value.length > 240 || seen.has(label.toLowerCase())) continue;
-      seen.add(label.toLowerCase()); result.rows.push([label,value]);
-      if (result.rows.length >= 12) break;
-    }
-  } catch (_) {}
+  const result = {lang, url:page.fullurl || ('https://' + lang + '.wikipedia.org/wiki/' + encodeURIComponent(title.replace(/ /g,'_'))), image:page.thumbnail?.source, intro:page.extract};
   return result;
 }
 function openMonumentDetail(m) {
@@ -157,7 +138,7 @@ function openMonumentDetail(m) {
   $('#close-monument-detail').textContent = dexLabel('Fermer','Close');
   body.innerHTML = '<header class="mon-detail-head"><div class="mon-detail-thumb"><img id="mon-detail-image" alt="' + esc(title) + '" referrerpolicy="no-referrer" hidden><span id="mon-detail-image-status">' + esc(dexLabel('Photo en cours de chargement…','Loading photo…')) + '</span></div><div><div class="mon-detail-country"><img src="' + flagUrl(m.cc) + '" alt="" width="24" height="16"> ' + esc(countryName(m.cc)) + '</div><h2>' + esc(title) + '</h2><strong>' + esc(dexLabel('Monument photographié','Monument photographed')) + '</strong></div></header>' +
     '<dl class="mon-specs">' + row(dexLabel('Ville','City'),mText(m,'city')) + row(dexLabel('Pays','Country'),countryName(m.cc)) + row(dexLabel('Meilleur temps','Best time'),MON.fmtClock(best[m.id])) + '</dl>' +
-    '<h3>' + dexLabel('Fiche technique','Fact sheet') + '</h3><dl class="mon-specs" id="mon-wiki-specs"></dl><p id="mon-wiki-status" class="mon-detail-muted">' + dexLabel('Chargement des caractéristiques Wikipédia…','Loading Wikipedia facts…') + '</p>' +
+    '<h3>' + dexLabel('Fiche technique','Fact sheet') + '</h3><dl class="mon-specs" id="mon-wiki-specs">' + (m.facts || []).map(f => row(...(f[LNG] || f.en))).join('') + '</dl>' +
     '<h3>' + dexLabel('Histoire','History') + '</h3><p id="mon-wiki-intro">' + esc(mText(m,'story')) + '</p>' +
     '<div id="mon-personal-photo"></div><p class="mon-detail-source">' + dexLabel('Sources : ','Sources: ') + '<a id="mon-wiki-link" target="_blank" rel="noopener noreferrer" href="' + esc(fallbackWiki) + '">Wikipédia</a> · <a target="_blank" rel="noopener noreferrer" href="' + esc(mapsLink(m)) + '">Google Maps</a></p>';
   const shot = (store.get(DEX_SHOTS_KEY) || {})[m.id];
@@ -195,11 +176,7 @@ function openMonumentDetail(m) {
         const cut = intro.length > 850 ? intro.lastIndexOf(' ',850) : -1;
         $('#mon-wiki-intro').textContent = cut > 0 ? intro.slice(0,cut) + '…' : intro;
       }
-      $('#mon-wiki-specs').innerHTML = data.rows.map(([k,v]) => row(k,v)).join('');
     }
-    const status = $('#mon-wiki-status');
-    status.hidden = Boolean(data?.rows?.length);
-    status.textContent = dexLabel('Caractéristiques non disponibles automatiquement. Voir la source Wikipédia.','Facts unavailable automatically. See the Wikipedia source.');
   });
 }
 

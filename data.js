@@ -221,7 +221,1338 @@
       ['Il est dans le centre, entre les quartiers de Lapa et de Santa Teresa.', 'Un escalier couvert de carreaux colorés, près d\'un vieil aqueduc blanc.', 'Rua Joaquim Silva, au pied de l\'escalier.'],
       ['It is downtown, between the Lapa and Santa Teresa districts.', 'A staircase covered in colorful tiles, near an old white aqueduct.', 'Rua Joaquim Silva, at the foot of the steps.']),
   ];
-  for (const m of MONUMENTS) m.wiki = WIKI[m.id];
+  // Caractéristiques éditoriales distinctes des dimensions approximatives du jeu.
+  const FACTS = {
+  "pont-valentre": [
+    {
+      "fr": [
+        "Type",
+        "Pont fortifié"
+      ],
+      "en": [
+        "Type",
+        "Fortified bridge"
+      ]
+    },
+    {
+      "fr": [
+        "Date / période",
+        "1308–1378"
+      ],
+      "en": [
+        "Date / period",
+        "1308–1378"
+      ]
+    },
+    {
+      "fr": [
+        "Cours d’eau / lieu",
+        "Lot"
+      ],
+      "en": [
+        "Waterway / location",
+        "Lot"
+      ]
+    },
+    {
+      "fr": [
+        "Particularité",
+        "Trois tours"
+      ],
+      "en": [
+        "Feature",
+        "Three towers"
+      ]
+    },
+    {
+      "fr": [
+        "Patrimoine",
+        "UNESCO (1998)"
+      ],
+      "en": [
+        "Heritage",
+        "UNESCO (1998)"
+      ]
+    }
+  ],
+  "gros-horloge": [
+    {
+      "fr": [
+        "Type",
+        "Horloge astronomique"
+      ],
+      "en": [
+        "Type",
+        "Astronomical clock"
+      ]
+    },
+    {
+      "fr": [
+        "Date / période",
+        "1389 (mécanisme)"
+      ],
+      "en": [
+        "Date / period",
+        "1389 (mechanism)"
+      ]
+    },
+    {
+      "fr": [
+        "Matériau / style",
+        "Une aiguille"
+      ],
+      "en": [
+        "Material / style",
+        "One hand"
+      ]
+    }
+  ],
+  "tour-saint-jacques": [
+    {
+      "fr": [
+        "Type",
+        "Tour de clocher"
+      ],
+      "en": [
+        "Type",
+        "Bell tower"
+      ]
+    },
+    {
+      "fr": [
+        "Date / période",
+        "XVIe siècle"
+      ],
+      "en": [
+        "Date / period",
+        "16th century"
+      ]
+    },
+    {
+      "fr": [
+        "Matériau / style",
+        "Gothique flamboyant"
+      ],
+      "en": [
+        "Material / style",
+        "Flamboyant Gothic"
+      ]
+    }
+  ],
+  "maison-carree": [
+    {
+      "fr": [
+        "Type",
+        "Temple romain"
+      ],
+      "en": [
+        "Type",
+        "Roman temple"
+      ]
+    },
+    {
+      "fr": [
+        "Date / période",
+        "Début du Ier siècle"
+      ],
+      "en": [
+        "Date / period",
+        "Early 1st century AD"
+      ]
+    },
+    {
+      "fr": [
+        "Matériau / style",
+        "Ordre corinthien"
+      ],
+      "en": [
+        "Material / style",
+        "Corinthian order"
+      ]
+    }
+  ],
+  "la-rochelle-towers": [
+    {
+      "fr": [
+        "Type",
+        "Tour fortifiée"
+      ],
+      "en": [
+        "Type",
+        "Fortified tower"
+      ]
+    },
+    {
+      "fr": [
+        "Date / période",
+        "XIVe siècle"
+      ],
+      "en": [
+        "Date / period",
+        "14th century"
+      ]
+    },
+    {
+      "fr": [
+        "Cours d’eau / lieu",
+        "Vieux-Port"
+      ],
+      "en": [
+        "Waterway / location",
+        "Old Port"
+      ]
+    },
+    {
+      "fr": [
+        "Matériau / style",
+        "Défense du port"
+      ],
+      "en": [
+        "Material / style",
+        "Harbour defence"
+      ]
+    }
+  ],
+  "manneken-pis": [
+    {
+      "fr": [
+        "Type",
+        "Fontaine et sculpture"
+      ],
+      "en": [
+        "Type",
+        "Fountain and sculpture"
+      ]
+    },
+    {
+      "fr": [
+        "Date / période",
+        "1619"
+      ],
+      "en": [
+        "Date / period",
+        "1619"
+      ]
+    },
+    {
+      "fr": [
+        "Matériau / style",
+        "Bronze"
+      ],
+      "en": [
+        "Material / style",
+        "Bronze"
+      ]
+    },
+    {
+      "fr": [
+        "Hauteur",
+        "55,5 cm"
+      ],
+      "en": [
+        "Height",
+        "55.5 cm"
+      ]
+    },
+    {
+      "fr": [
+        "Créateur / concepteur",
+        "Jérôme Duquesnoy l’Ancien"
+      ],
+      "en": [
+        "Creator / designer",
+        "Jérôme Duquesnoy the Elder"
+      ]
+    },
+    {
+      "fr": [
+        "Hauteur avec socle",
+        "61 cm"
+      ],
+      "en": [
+        "Height with pedestal",
+        "61 cm"
+      ]
+    },
+    {
+      "fr": [
+        "Niche",
+        "1770, style rocaille"
+      ],
+      "en": [
+        "Niche",
+        "1770, rococo style"
+      ]
+    },
+    {
+      "fr": [
+        "Réplique sur place",
+        "Depuis 1965"
+      ],
+      "en": [
+        "Replica on site",
+        "Since 1965"
+      ]
+    }
+  ],
+  "magere-brug": [
+    {
+      "fr": [
+        "Type",
+        "Pont-levis"
+      ],
+      "en": [
+        "Type",
+        "Drawbridge"
+      ]
+    },
+    {
+      "fr": [
+        "Cours d’eau / lieu",
+        "Amstel"
+      ],
+      "en": [
+        "Waterway / location",
+        "Amstel"
+      ]
+    },
+    {
+      "fr": [
+        "Matériau / style",
+        "Bois"
+      ],
+      "en": [
+        "Material / style",
+        "Wood"
+      ]
+    }
+  ],
+  "holstentor": [
+    {
+      "fr": [
+        "Type",
+        "Porte fortifiée"
+      ],
+      "en": [
+        "Type",
+        "Fortified city gate"
+      ]
+    },
+    {
+      "fr": [
+        "Date / période",
+        "XVe siècle"
+      ],
+      "en": [
+        "Date / period",
+        "15th century"
+      ]
+    },
+    {
+      "fr": [
+        "Matériau / style",
+        "Brique"
+      ],
+      "en": [
+        "Material / style",
+        "Brick"
+      ]
+    }
+  ],
+  "porta-nigra": [
+    {
+      "fr": [
+        "Type",
+        "Porte romaine"
+      ],
+      "en": [
+        "Type",
+        "Roman city gate"
+      ]
+    },
+    {
+      "fr": [
+        "Date / période",
+        "IIe siècle"
+      ],
+      "en": [
+        "Date / period",
+        "2nd century AD"
+      ]
+    },
+    {
+      "fr": [
+        "Matériau / style",
+        "Pierre sans mortier"
+      ],
+      "en": [
+        "Material / style",
+        "Stone without mortar"
+      ]
+    }
+  ],
+  "clifton-bridge": [
+    {
+      "fr": [
+        "Type",
+        "Pont suspendu"
+      ],
+      "en": [
+        "Type",
+        "Suspension bridge"
+      ]
+    },
+    {
+      "fr": [
+        "Date / période",
+        "1864"
+      ],
+      "en": [
+        "Date / period",
+        "1864"
+      ]
+    },
+    {
+      "fr": [
+        "Cours d’eau / lieu",
+        "Avon"
+      ],
+      "en": [
+        "Waterway / location",
+        "Avon"
+      ]
+    },
+    {
+      "fr": [
+        "Hauteur",
+        "75 m au-dessus de la rivière"
+      ],
+      "en": [
+        "Height",
+        "75 m above the river"
+      ]
+    },
+    {
+      "fr": [
+        "Créateur / concepteur",
+        "Isambard Kingdom Brunel"
+      ],
+      "en": [
+        "Creator / designer",
+        "Isambard Kingdom Brunel"
+      ]
+    }
+  ],
+  "angel-north": [
+    {
+      "fr": [
+        "Type",
+        "Sculpture"
+      ],
+      "en": [
+        "Type",
+        "Sculpture"
+      ]
+    },
+    {
+      "fr": [
+        "Date / période",
+        "1998"
+      ],
+      "en": [
+        "Date / period",
+        "1998"
+      ]
+    },
+    {
+      "fr": [
+        "Matériau / style",
+        "Acier"
+      ],
+      "en": [
+        "Material / style",
+        "Steel"
+      ]
+    },
+    {
+      "fr": [
+        "Hauteur",
+        "20 m"
+      ],
+      "en": [
+        "Height",
+        "20 m"
+      ]
+    },
+    {
+      "fr": [
+        "Créateur / concepteur",
+        "Antony Gormley"
+      ],
+      "en": [
+        "Creator / designer",
+        "Antony Gormley"
+      ]
+    }
+  ],
+  "kelpies": [
+    {
+      "fr": [
+        "Type",
+        "Sculptures équestres"
+      ],
+      "en": [
+        "Type",
+        "Horse sculptures"
+      ]
+    },
+    {
+      "fr": [
+        "Matériau / style",
+        "Acier"
+      ],
+      "en": [
+        "Material / style",
+        "Steel"
+      ]
+    },
+    {
+      "fr": [
+        "Hauteur",
+        "30 m"
+      ],
+      "en": [
+        "Height",
+        "30 m"
+      ]
+    }
+  ],
+  "scott-monument": [
+    {
+      "fr": [
+        "Type",
+        "Monument commémoratif"
+      ],
+      "en": [
+        "Type",
+        "Memorial monument"
+      ]
+    },
+    {
+      "fr": [
+        "Matériau / style",
+        "Grès"
+      ],
+      "en": [
+        "Material / style",
+        "Sandstone"
+      ]
+    },
+    {
+      "fr": [
+        "Particularité",
+        "287 marches"
+      ],
+      "en": [
+        "Feature",
+        "287 steps"
+      ]
+    }
+  ],
+  "torre-oro": [
+    {
+      "fr": [
+        "Type",
+        "Tour défensive"
+      ],
+      "en": [
+        "Type",
+        "Defensive tower"
+      ]
+    },
+    {
+      "fr": [
+        "Date / période",
+        "XIIIe siècle"
+      ],
+      "en": [
+        "Date / period",
+        "13th century"
+      ]
+    },
+    {
+      "fr": [
+        "Cours d’eau / lieu",
+        "Guadalquivir"
+      ],
+      "en": [
+        "Waterway / location",
+        "Guadalquivir"
+      ]
+    },
+    {
+      "fr": [
+        "Matériau / style",
+        "Architecture almohade"
+      ],
+      "en": [
+        "Material / style",
+        "Almohad architecture"
+      ]
+    }
+  ],
+  "segovia-aqueduct": [
+    {
+      "fr": [
+        "Type",
+        "Aqueduc romain"
+      ],
+      "en": [
+        "Type",
+        "Roman aqueduct"
+      ]
+    },
+    {
+      "fr": [
+        "Date / période",
+        "Époque romaine"
+      ],
+      "en": [
+        "Date / period",
+        "Roman period"
+      ]
+    },
+    {
+      "fr": [
+        "Matériau / style",
+        "Granit sans mortier"
+      ],
+      "en": [
+        "Material / style",
+        "Granite without mortar"
+      ]
+    }
+  ],
+  "casa-batllo": [
+    {
+      "fr": [
+        "Type",
+        "Immeuble"
+      ],
+      "en": [
+        "Type",
+        "Building"
+      ]
+    },
+    {
+      "fr": [
+        "Date / période",
+        "1904 (début du remaniement)"
+      ],
+      "en": [
+        "Date / period",
+        "1904 (remodelling began)"
+      ]
+    },
+    {
+      "fr": [
+        "Matériau / style",
+        "Modernisme catalan"
+      ],
+      "en": [
+        "Material / style",
+        "Catalan modernism"
+      ]
+    },
+    {
+      "fr": [
+        "Créateur / concepteur",
+        "Antoni Gaudí"
+      ],
+      "en": [
+        "Creator / designer",
+        "Antoni Gaudí"
+      ]
+    }
+  ],
+  "belem-tower": [
+    {
+      "fr": [
+        "Type",
+        "Tour fortifiée"
+      ],
+      "en": [
+        "Type",
+        "Fortified tower"
+      ]
+    },
+    {
+      "fr": [
+        "Date / période",
+        "Début du XVIe siècle"
+      ],
+      "en": [
+        "Date / period",
+        "Early 16th century"
+      ]
+    },
+    {
+      "fr": [
+        "Cours d’eau / lieu",
+        "Tage"
+      ],
+      "en": [
+        "Waterway / location",
+        "Tagus"
+      ]
+    },
+    {
+      "fr": [
+        "Matériau / style",
+        "Style manuélin"
+      ],
+      "en": [
+        "Material / style",
+        "Manueline style"
+      ]
+    }
+  ],
+  "santa-justa": [
+    {
+      "fr": [
+        "Type",
+        "Ascenseur urbain"
+      ],
+      "en": [
+        "Type",
+        "Urban lift"
+      ]
+    },
+    {
+      "fr": [
+        "Date / période",
+        "1902"
+      ],
+      "en": [
+        "Date / period",
+        "1902"
+      ]
+    },
+    {
+      "fr": [
+        "Matériau / style",
+        "Fer"
+      ],
+      "en": [
+        "Material / style",
+        "Iron"
+      ]
+    }
+  ],
+  "mole-antonelliana": [
+    {
+      "fr": [
+        "Type",
+        "Édifice à dôme"
+      ],
+      "en": [
+        "Type",
+        "Domed building"
+      ]
+    },
+    {
+      "fr": [
+        "Date / période",
+        "1863–1889"
+      ],
+      "en": [
+        "Date / period",
+        "1863–1889"
+      ]
+    },
+    {
+      "fr": [
+        "Matériau / style",
+        "Maçonnerie"
+      ],
+      "en": [
+        "Material / style",
+        "Masonry"
+      ]
+    },
+    {
+      "fr": [
+        "Hauteur",
+        "167,5 m"
+      ],
+      "en": [
+        "Height",
+        "167.5 m"
+      ]
+    },
+    {
+      "fr": [
+        "Créateur / concepteur",
+        "Alessandro Antonelli"
+      ],
+      "en": [
+        "Creator / designer",
+        "Alessandro Antonelli"
+      ]
+    },
+    {
+      "fr": [
+        "Particularité",
+        "Musée national du cinéma"
+      ],
+      "en": [
+        "Feature",
+        "National Cinema Museum"
+      ]
+    }
+  ],
+  "ponte-vecchio": [
+    {
+      "fr": [
+        "Type",
+        "Pont à boutiques"
+      ],
+      "en": [
+        "Type",
+        "Bridge with shops"
+      ]
+    },
+    {
+      "fr": [
+        "Cours d’eau / lieu",
+        "Arno"
+      ],
+      "en": [
+        "Waterway / location",
+        "Arno"
+      ]
+    },
+    {
+      "fr": [
+        "Particularité",
+        "Bijouteries depuis le XVIe siècle"
+      ],
+      "en": [
+        "Feature",
+        "Jewellery shops since the 16th century"
+      ]
+    }
+  ],
+  "dancing-house": [
+    {
+      "fr": [
+        "Type",
+        "Immeuble"
+      ],
+      "en": [
+        "Type",
+        "Building"
+      ]
+    },
+    {
+      "fr": [
+        "Date / période",
+        "1996"
+      ],
+      "en": [
+        "Date / period",
+        "1996"
+      ]
+    },
+    {
+      "fr": [
+        "Matériau / style",
+        "Architecture contemporaine"
+      ],
+      "en": [
+        "Material / style",
+        "Contemporary architecture"
+      ]
+    }
+  ],
+  "little-mermaid": [
+    {
+      "fr": [
+        "Type",
+        "Sculpture"
+      ],
+      "en": [
+        "Type",
+        "Sculpture"
+      ]
+    },
+    {
+      "fr": [
+        "Date / période",
+        "1913"
+      ],
+      "en": [
+        "Date / period",
+        "1913"
+      ]
+    },
+    {
+      "fr": [
+        "Hauteur",
+        "1,25 m"
+      ],
+      "en": [
+        "Height",
+        "1.25 m"
+      ]
+    }
+  ],
+  "hundertwasserhaus": [
+    {
+      "fr": [
+        "Type",
+        "Logements sociaux"
+      ],
+      "en": [
+        "Type",
+        "Social housing"
+      ]
+    },
+    {
+      "fr": [
+        "Date / période",
+        "1985"
+      ],
+      "en": [
+        "Date / period",
+        "1985"
+      ]
+    },
+    {
+      "fr": [
+        "Matériau / style",
+        "Façades multicolores"
+      ],
+      "en": [
+        "Material / style",
+        "Multicoloured façades"
+      ]
+    }
+  ],
+  "flatiron": [
+    {
+      "fr": [
+        "Type",
+        "Gratte-ciel"
+      ],
+      "en": [
+        "Type",
+        "Skyscraper"
+      ]
+    },
+    {
+      "fr": [
+        "Date / période",
+        "1902"
+      ],
+      "en": [
+        "Date / period",
+        "1902"
+      ]
+    },
+    {
+      "fr": [
+        "Matériau / style",
+        "Plan triangulaire"
+      ],
+      "en": [
+        "Material / style",
+        "Triangular floor plan"
+      ]
+    }
+  ],
+  "cloud-gate": [
+    {
+      "fr": [
+        "Type",
+        "Sculpture"
+      ],
+      "en": [
+        "Type",
+        "Sculpture"
+      ]
+    },
+    {
+      "fr": [
+        "Matériau / style",
+        "Acier inoxydable"
+      ],
+      "en": [
+        "Material / style",
+        "Stainless steel"
+      ]
+    },
+    {
+      "fr": [
+        "Particularité",
+        "168 plaques"
+      ],
+      "en": [
+        "Feature",
+        "168 plates"
+      ]
+    }
+  ],
+  "fremont-troll": [
+    {
+      "fr": [
+        "Type",
+        "Sculpture"
+      ],
+      "en": [
+        "Type",
+        "Sculpture"
+      ]
+    },
+    {
+      "fr": [
+        "Date / période",
+        "1990"
+      ],
+      "en": [
+        "Date / period",
+        "1990"
+      ]
+    },
+    {
+      "fr": [
+        "Matériau / style",
+        "Béton"
+      ],
+      "en": [
+        "Material / style",
+        "Concrete"
+      ]
+    },
+    {
+      "fr": [
+        "Hauteur",
+        "5,5 m"
+      ],
+      "en": [
+        "Height",
+        "5.5 m"
+      ]
+    }
+  ],
+  "flinders-station": [
+    {
+      "fr": [
+        "Type",
+        "Gare ferroviaire"
+      ],
+      "en": [
+        "Type",
+        "Railway station"
+      ]
+    },
+    {
+      "fr": [
+        "Date / période",
+        "1900–1909"
+      ],
+      "en": [
+        "Date / period",
+        "1900–1909"
+      ]
+    },
+    {
+      "fr": [
+        "Matériau / style",
+        "Grès, pierre bleue, granit"
+      ],
+      "en": [
+        "Material / style",
+        "Sandstone, bluestone, granite"
+      ]
+    },
+    {
+      "fr": [
+        "Créateur / concepteur",
+        "James W. Fawcett et H. P. C. Ashworth"
+      ],
+      "en": [
+        "Creator / designer",
+        "James W. Fawcett and H. P. C. Ashworth"
+      ]
+    }
+  ],
+  "kaminarimon": [
+    {
+      "fr": [
+        "Type",
+        "Porte de temple"
+      ],
+      "en": [
+        "Type",
+        "Temple gate"
+      ]
+    },
+    {
+      "fr": [
+        "Particularité",
+        "Lanterne : environ 700 kg"
+      ],
+      "en": [
+        "Feature",
+        "Lantern: about 700 kg"
+      ]
+    }
+  ],
+  "merlion": [
+    {
+      "fr": [
+        "Type",
+        "Fontaine sculpturale"
+      ],
+      "en": [
+        "Type",
+        "Sculptural fountain"
+      ]
+    },
+    {
+      "fr": [
+        "Date / période",
+        "1972"
+      ],
+      "en": [
+        "Date / period",
+        "1972"
+      ]
+    },
+    {
+      "fr": [
+        "Particularité",
+        "Déplacée en 2002"
+      ],
+      "en": [
+        "Feature",
+        "Relocated in 2002"
+      ]
+    }
+  ],
+  "galata-tower": [
+    {
+      "fr": [
+        "Type",
+        "Tour"
+      ],
+      "en": [
+        "Type",
+        "Tower"
+      ]
+    },
+    {
+      "fr": [
+        "Date / période",
+        "1348"
+      ],
+      "en": [
+        "Date / period",
+        "1348"
+      ]
+    },
+    {
+      "fr": [
+        "Matériau / style",
+        "Construction génoise"
+      ],
+      "en": [
+        "Material / style",
+        "Genoese construction"
+      ]
+    }
+  ],
+  "obelisco-ba": [
+    {
+      "fr": [
+        "Type",
+        "Obélisque"
+      ],
+      "en": [
+        "Type",
+        "Obelisk"
+      ]
+    },
+    {
+      "fr": [
+        "Date / période",
+        "1936"
+      ],
+      "en": [
+        "Date / period",
+        "1936"
+      ]
+    },
+    {
+      "fr": [
+        "Matériau / style",
+        "Béton armé"
+      ],
+      "en": [
+        "Material / style",
+        "Reinforced concrete"
+      ]
+    },
+    {
+      "fr": [
+        "Hauteur",
+        "67,5 m"
+      ],
+      "en": [
+        "Height",
+        "67.5 m"
+      ]
+    },
+    {
+      "fr": [
+        "Créateur / concepteur",
+        "Alberto Prebisch"
+      ],
+      "en": [
+        "Creator / designer",
+        "Alberto Prebisch"
+      ]
+    },
+    {
+      "fr": [
+        "Particularité",
+        "206 marches"
+      ],
+      "en": [
+        "Feature",
+        "206 steps"
+      ]
+    }
+  ],
+  "angel-independencia": [
+    {
+      "fr": [
+        "Type",
+        "Colonne commémorative"
+      ],
+      "en": [
+        "Type",
+        "Memorial column"
+      ]
+    },
+    {
+      "fr": [
+        "Date / période",
+        "1910"
+      ],
+      "en": [
+        "Date / period",
+        "1910"
+      ]
+    },
+    {
+      "fr": [
+        "Particularité",
+        "Ange restauré après le séisme de 1957"
+      ],
+      "en": [
+        "Feature",
+        "Angel restored after 1957 earthquake"
+      ]
+    }
+  ],
+  "dubai-frame": [
+    {
+      "fr": [
+        "Type",
+        "Monument panoramique"
+      ],
+      "en": [
+        "Type",
+        "Observation landmark"
+      ]
+    },
+    {
+      "fr": [
+        "Date / période",
+        "2018"
+      ],
+      "en": [
+        "Date / period",
+        "2018"
+      ]
+    },
+    {
+      "fr": [
+        "Hauteur",
+        "150 m"
+      ],
+      "en": [
+        "Height",
+        "150 m"
+      ]
+    },
+    {
+      "fr": [
+        "Particularité",
+        "Passerelle vitrée"
+      ],
+      "en": [
+        "Feature",
+        "Glass walkway"
+      ]
+    }
+  ],
+  "selaron-steps": [
+    {
+      "fr": [
+        "Type",
+        "Escalier artistique"
+      ],
+      "en": [
+        "Type",
+        "Artistic staircase"
+      ]
+    },
+    {
+      "fr": [
+        "Matériau / style",
+        "Carreaux de céramique"
+      ],
+      "en": [
+        "Material / style",
+        "Ceramic tiles"
+      ]
+    },
+    {
+      "fr": [
+        "Créateur / concepteur",
+        "Jorge Selarón"
+      ],
+      "en": [
+        "Creator / designer",
+        "Jorge Selarón"
+      ]
+    },
+    {
+      "fr": [
+        "Particularité",
+        "215 marches"
+      ],
+      "en": [
+        "Feature",
+        "215 steps"
+      ]
+    }
+  ]
+};
+  for (const m of MONUMENTS) { m.wiki = WIKI[m.id]; m.facts = FACTS[m.id] || []; }
   if (typeof module !== 'undefined' && module.exports) module.exports = MONUMENTS;
   else root.MONUMENTS = MONUMENTS;
 })(typeof window !== 'undefined' ? window : globalThis);
