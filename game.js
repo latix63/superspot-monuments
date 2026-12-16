@@ -66,7 +66,7 @@ function loading(on, text) {
 function homeError(msg) { show('scr-home'); loading(false); $('#home-error').textContent = msg || ''; }
 const fmtDist = (m) => (m >= 1000
   ? `${(m / 1000).toLocaleString(window.LOC || 'fr-FR', { maximumFractionDigits: 1 })} km`
-  : `${Math.round(m / 10) * 10} m`);
+  : `${m < 1 ? '< 1' : m < 100 ? Math.round(m) : Math.round(m / 10) * 10} m`);
 const flagUrl = (cc) => `https://flagcdn.com/w40/${cc}.png`;
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } },
@@ -1875,6 +1875,9 @@ function updateCompass() {
   if (target.hidden) return;
   const pos = panoPos();
   if (!pos) return;
+  const distance=MON.distance(pos,S.m);
+  if(distance<3){target.style.opacity='0';return;}
+  target.style.opacity='';
   const delta = (MON.bearing(pos, S.m) - heading + 540) % 360 - 180;
   const shift = delta * COMPASS_PX;
   const edge = tape.parentElement.clientWidth / 2 - 12;
