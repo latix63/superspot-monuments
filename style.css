@@ -1145,3 +1145,6 @@ button.mon-detail-thumb:focus-visible { outline:2px solid var(--gold); outline-o
 
 /* v59 — changer la mission depuis les indices */
 #hints>#hunt-mission-skip{width:100%;margin-top:8px;font-size:.8rem}#hints>#hunt-mission-skip[hidden]{display:none}
+
+/* Salon : diagnostics et reconnexion visibles uniquement hors connexion confirmée. */
+#lobby-network[hidden], #btn-lobby-retry[hidden] { display: none !important; }
