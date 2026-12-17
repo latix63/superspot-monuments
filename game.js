@@ -2281,6 +2281,7 @@ function renderLobby() {
   status.textContent=ready?'✓ Connexion établie · '+(net?.relayState==='open'?'serveur WebSocket':net?.p2p?'directe':'relais')+' · Synchronisation terminée':online?'Synchronisation de la salle…':Date.now()-d.started>=60000?'Connexion difficile · vérifie le code et la page de ton adversaire.':'Connexion en cours · '+(net?.p2p?'directe':net?.relayState==='open'?'serveur disponible':'connexion au serveur');
   if(!ready&&net?.relayError)status.textContent+=' · Relais : '+net.relayError;
   status.dataset.ready=String(ready);
+  window.renderLobbyInvite?.();
   status.hidden=ready;
   $('#btn-lobby-retry').hidden=ready;
   $('#case-lobby-label').hidden=!d.cfg.investigation&&!d.cfg.hunt;

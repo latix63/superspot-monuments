@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="style.css?v=75">
+  <link rel="stylesheet" href="style.css?v=76">
 </head>
 <body data-screen="scr-home">
 
@@ -147,7 +147,7 @@
       </label>
       <label class="m-field"><span>Temps</span><select id="duel-time"><option value="timed">Chronométré</option><option value="unlimited">Illimité</option></select></label><button class="m-btn primary big" id="btn-go" type="button" disabled>Lancer la partie</button>
     </div>
-    <button class="m-btn" id="btn-chat-lobby" type="button">Messagerie <span class="chat-unread" hidden></span></button>
+    <div id="lobby-invite-actions" hidden><select id="lobby-invite-contact" aria-label="Contact à inviter" hidden></select><button class="m-btn lobby-invite-button" id="btn-chat-lobby" type="button">Choisir un contact</button><small id="lobby-invite-feedback" role="status"></small></div>
     <p class="m-status" id="lobby-network" role="status" aria-live="polite"></p>
     <p class="m-status" id="lobby-status"></p>
     <button class="m-btn ghost" id="btn-lobby-retry" type="button">Réessayer la connexion</button>
@@ -283,6 +283,7 @@
   <footer><button type="button" class="m-btn ghost" id="close-settings" autofocus>Fermer</button></footer>
 </dialog>
 
+<div id="chat-invite-notices" aria-live="polite"></div>
 <dialog id="chat-dialog" aria-labelledby="chat-title">
   <header class="chat-header"><h2 id="chat-title">Messagerie</h2><button class="m-btn" id="chat-close" type="button" aria-label="Fermer">×</button></header>
   <div class="chat-body">
@@ -304,9 +305,9 @@
 <script src="data.js?v=11" defer></script>
 <script src="net.js?v=9" defer></script>
 <script src="cases.js?v=38" defer></script>
-<script src="game.js?v=75" defer></script>
+<script src="game.js?v=76" defer></script>
 <script src="sync.js?v=10" defer></script>
-<script src="chat.js?v=1" defer></script>
+<script src="chat.js?v=2" defer></script>
 <div id="case-news" class="case-news" role="dialog" aria-label="Une du journal" hidden></div>
 </body>
 </html>
