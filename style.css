@@ -1161,3 +1161,9 @@ button.mon-detail-thumb:focus-visible { outline:2px solid var(--gold); outline-o
 .hud-duel-card .hud-round{margin:0 0 4px;text-align:left}
 .hud-duel-card .hud-opp{margin:0;white-space:normal}
 #scr-game.hunt-hud:has(#hud-duel-card:not([hidden])) .hints{top:155px;max-height:calc(100dvh - 375px)}
+
+/* v80 — accueil : le texte des modes ne passe plus sous les pictos ; MonuDex : lieux à tester floutés */
+#scr-home .mode-layout .m-card p{max-width:calc(100% - 128px);text-wrap:pretty;overflow-wrap:break-word}
+@media(max-width:720px){#scr-home .mode-layout .m-card p{max-width:calc(100% - 84px)}}
+.dex-item.dex-pending.dex-pending-hidden{opacity:.8;border-left:1px solid #2a2e37;background:#15171c}
+.dex-item.dex-pending-hidden .dex-blur{flex:1;min-width:0}
