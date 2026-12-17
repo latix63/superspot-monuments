@@ -2278,7 +2278,7 @@ function renderLobby() {
   $('#lobby-host').hidden = !host;
   $('#btn-go').disabled = !ready || d.launching;
   const net=d.net;const status=$('#lobby-network');
-  status.textContent=ready?'✓ Connexion établie · '+(net?.p2p?'directe':'relais')+' · Synchronisation terminée':online?'Synchronisation de la salle…':Date.now()-d.started>=60000?'Connexion difficile · vérifie le code et la page de ton adversaire.':'Connexion en cours · '+(net?.p2p?'directe':net?.relayState==='open'?'relais disponible':'recherche réseau');
+  status.textContent=ready?'✓ Connexion établie · '+(net?.relayState==='open'?'serveur WebSocket':net?.p2p?'directe':'relais')+' · Synchronisation terminée':online?'Synchronisation de la salle…':Date.now()-d.started>=60000?'Connexion difficile · vérifie le code et la page de ton adversaire.':'Connexion en cours · '+(net?.p2p?'directe':net?.relayState==='open'?'serveur disponible':'connexion au serveur');
   if(!ready&&net?.relayError)status.textContent+=' · Relais : '+net.relayError;
   status.dataset.ready=String(ready);
   $('#case-lobby-label').hidden=!d.cfg.investigation&&!d.cfg.hunt;
@@ -2302,7 +2302,7 @@ function sendState(imp) {
   const d = S.duel;
   if (!d || !d.net) return;
   // Relais seul : un état toutes les 9 s suffit (limite de débit de ntfy.sh)
-  if (!imp && !d.net.p2p && Date.now() - (d.lastRelay || 0) < (d.round?9000:5000)) return;
+  if (!imp && !d.net.p2p && d.net.relayState!=='open' && Date.now() - (d.lastRelay || 0) < (d.round?9000:5000)) return;
   if (!d.net.p2p) d.lastRelay = Date.now();
   d.net.send(packState(), imp);
 }
