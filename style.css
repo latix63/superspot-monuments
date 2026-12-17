@@ -1167,3 +1167,5 @@ button.mon-detail-thumb:focus-visible { outline:2px solid var(--gold); outline-o
 @media(max-width:720px){#scr-home .mode-layout .m-card p{max-width:calc(100% - 84px)}}
 .dex-item.dex-pending.dex-pending-hidden{opacity:.8;border-left:1px solid #2a2e37;background:#15171c}
 .dex-item.dex-pending-hidden .dex-blur{flex:1;min-width:0}
+/* v81 — descriptions des modes justifiées, césure automatique pour éviter les grands espaces */
+#scr-home .mode-layout .m-card p{text-align:justify;text-align-last:left;hyphens:auto;-webkit-hyphens:auto;word-spacing:-.02em}
