@@ -3,7 +3,7 @@ const q=id=>document.getElementById(id),dlg=q('chat-dialog'),key='superspot.mon.
 let cfg;try{cfg=JSON.parse(localStorage.getItem(key)||'{}')||{};}catch{cfg={};}
 const persist=()=>{try{localStorage.setItem(key,JSON.stringify(cfg));}catch{}};
 const randomToken=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),x=>x.toString(16).padStart(2,'0')).join('');
-let ws=null,timer=null,attempt=0,own='',active='',unread=0,ready=false,enabled=!!cfg.enabled;
+let ws=null,timer=null,attempt=0,own='',active=cfg.active||'',unread=0,ready=false,enabled=!!cfg.enabled;
 const contacts=new Map(Object.entries(cfg.contacts||{})),messages=[],pending=new Map();
 const norm=v=>v.trim().toUpperCase().replace(/[- ]/g,'');
 const valid=v=>/^[A-F0-9]{16}$/.test(v);
@@ -12,7 +12,34 @@ const status=t=>q('chat-status').textContent=t;
 function send(m){if(ws?.readyState!==1)return false;try{ws.send(JSON.stringify(m));return true;}catch{return false;}}
 function badge(){document.querySelectorAll('.chat-unread').forEach(e=>{e.hidden=!unread;e.textContent=String(unread);});}
 function saveContacts(){cfg.contacts=Object.fromEntries([...contacts].slice(-30));persist();}
-function select(code){active=code;if(!contacts.has(code)){contacts.set(code,code);saveContacts();}q('chat-to').value=code;render();}
+function select(code){active=code;cfg.active=code;persist();if(!contacts.has(code)){contacts.set(code,code);saveContacts();}q('chat-to').value=code;render();}
+function renderLobbyInvite(){
+ const box=q('lobby-invite-actions'),d=S.duel;
+ if(!box)return;
+ box.hidden=!(d&&d.role==='host'&&!d.round);
+ if(box.hidden)return;
+ const b=q('btn-chat-lobby'),pick=q('lobby-invite-contact');
+ const list=[...contacts].filter(([code])=>valid(code)&&code!==own);
+ if(!list.some(([code])=>code===active))active=list[0]?.[0]||'';
+ pick.replaceChildren();
+ for(const [code,label] of list){const opt=document.createElement('option');opt.value=code;opt.textContent=label;pick.append(opt);}
+ pick.value=active;pick.hidden=list.length<2;
+ const label=contacts.get(active);
+ b.textContent=label?'Inviter '+(label===active?'ce contact':label):'Choisir un contact';
+ b.disabled=!!active&&!ready;
+ q('lobby-invite-feedback').textContent=active&&!ready?'Connexion à la messagerie…':'';
+}
+window.renderLobbyInvite=renderLobbyInvite;
+function inviteNotice(m){
+ const tray=q('chat-invite-notices');const card=document.createElement('article');card.className='invite-notice';
+ const title=document.createElement('strong');title.textContent=m.name+' t’invite à un duel en direct';
+ const detail=document.createElement('small');detail.textContent='Salle '+m.room;
+ const actions=document.createElement('div');actions.className='invite-notice-actions';
+ const yes=document.createElement('button');yes.className='m-btn primary';yes.textContent='Rejoindre';yes.type='button';yes.onclick=()=>{if(join(m.room))card.remove();};
+ const no=document.createElement('button');no.className='m-btn ghost';no.textContent='Ignorer';no.type='button';no.onclick=()=>card.remove();
+ actions.append(yes,no);card.append(title,detail,actions);
+ while(tray.children.length>=3)tray.firstElementChild.remove();tray.append(card);
+}
 function render(){
  q('chat-own').textContent=own||'—';q('chat-copy').disabled=!own;
  const list=q('chat-contacts');list.replaceChildren();
@@ -29,13 +56,14 @@ function render(){
  box.scrollTop=box.scrollHeight;q('chat-send').disabled=!ready||!active;
  const d=typeof S!=='undefined'?S.duel:null;
  q('chat-invite').hidden=!(d&&d.role==='host'&&!d.round&&document.body.dataset.screen==='scr-lobby');q('chat-invite').disabled=!ready||!active;
+ renderLobbyInvite();
 }
 function join(code){
  if(!/^[A-Z0-9]{5}$/.test(code))return;
  if(document.body.dataset.screen!=='scr-home'&&!confirm('Quitter la partie ou salle actuelle pour rejoindre ce duel ?'))return;
- if(!checkIdentity()){dlg.close();show('scr-home');return;}
+ if(!checkIdentity()){if(dlg.open)dlg.close();show('scr-home');return false;}
  if(S.duel)leaveDuel(true);else if(S.mode==='solo'){stopRound();store.del(SOLO_KEY);goHome();}
- dlg.close();joinRoom(code);
+ if(dlg.open)dlg.close();joinRoom(code);return true;
 }
 function connect(){
  if(!enabled||!name()||ws&&(ws.readyState===0||ws.readyState===1))return;
@@ -45,12 +73,12 @@ function connect(){
  cur.onmessage=e=>{
   if(ws!==cur)return;let m;try{m=JSON.parse(e.data);}catch{return;}
   if(m.type==='chat-ready'){ready=true;attempt=0;own=m.code;status('Messagerie en ligne');render();return;}
-  if(m.type==='chat-error'){pending.delete(m.id);status(m.message||'Envoi impossible');return;}
+  if(m.type==='chat-error'){pending.delete(m.id);status(m.message||'Envoi impossible');toast(m.message||'Envoi impossible',4000);return;}
   if(m.type!=='chat-message'&&m.type!=='chat-sent')return;
   if(messages.some(x=>x.id===m.id&&x.from===m.from))return;
   messages.push(m);if(messages.length>150)messages.shift();
-  if(m.type==='chat-sent'){pending.delete(m.id);status('Message envoyé');}
-  else {contacts.set(m.from,m.name||m.from);saveContacts();if(!active)active=m.from;if(!dlg.open||active!==m.from){unread++;badge();toast(m.room?'Invitation au duel de '+m.name:'Nouveau message de '+m.name,3500);}}
+  if(m.type==='chat-sent'){pending.delete(m.id);status('Message envoyé');if(m.room)toast('Invitation envoyée',3000);}
+  else {contacts.set(m.from,m.name||m.from);saveContacts();if(!active){active=m.from;cfg.active=active;persist();}if(m.room&&/^[A-Z0-9]{5}$/.test(m.room))inviteNotice(m);if(!dlg.open||active!==m.from){unread++;badge();if(!m.room)toast('Nouveau message de '+m.name,3500);}}
   render();
  };
  cur.onclose=e=>{if(ws!==cur)return;ws=null;ready=false;pending.clear();render();if(!enabled)return;if(e.code===4000){enabled=false;status('Messagerie ouverte dans un autre onglet. Rouvre-la ici pour reprendre.');return;}status('Reconnexion à la messagerie…');timer=setTimeout(connect,Math.min(8000,1000*2**Math.min(attempt++,3)));};
@@ -60,9 +88,11 @@ function open(){if(!name()){toast('Choisis ton pseudo avant d’ouvrir la messag
 function transmit(room=null){
  if(!ready||!active)return;const text=room?'':q('chat-text').value.trim();if(!text&&!room)return;
  const id=crypto.randomUUID();const d=S.duel;
- if(send({type:'send',id,to:active,text,room,hostId:room?d?.id:undefined})){pending.set(id,Date.now());if(!room)q('chat-text').value='';status('Envoi…');setTimeout(()=>{if(pending.delete(id))status('Envoi non confirmé. Réessaie.');},8000);}
+ if(send({type:'send',id,to:active,text,room,hostId:room?d?.id:undefined})){pending.set(id,Date.now());if(!room)q('chat-text').value='';status('Envoi…');setTimeout(()=>{if(pending.delete(id)){status('Envoi non confirmé. Réessaie.');if(room)toast('Invitation non confirmée. Réessaie.',3500);}},8000);}
 }
-q('btn-chat').onclick=q('btn-chat-lobby').onclick=open;
+q('btn-chat').onclick=open;
+q('lobby-invite-contact').onchange=e=>select(e.target.value);
+q('btn-chat-lobby').onclick=()=>{if(!active){open();return;}if(S.duel?.role==='host'&&!S.duel.round&&ready)transmit(S.duel.code);};
 q('chat-close').onclick=()=>dlg.close();
 q('chat-contact').onsubmit=e=>{e.preventDefault();const code=norm(q('chat-to').value);if(!valid(code)||code===own){status('Code de contact invalide.');return;}select(code);};
 q('chat-compose').onsubmit=e=>{e.preventDefault();transmit();};
