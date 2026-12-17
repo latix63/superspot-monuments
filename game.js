@@ -1495,9 +1495,10 @@ function initHome() {
   });
   $('#btn-go').addEventListener('click', hostStart);
   $('#btn-lobby-leave').addEventListener('click', () => leaveDuel(true));
-  $('#duel-rounds').addEventListener('change', () => { if (S.duel) { S.duel.cfg.rounds = +$('#duel-rounds').value; sendState(true); } });
+  $('#btn-lobby-retry').addEventListener('click',()=>{const d=S.duel;if(!d||d.round)return;d.net?.close();connectDuel(d);renderLobby();});
+  $('#duel-rounds').addEventListener('change', () => { if (S.duel) { S.duel.cfg.rounds = +$('#duel-rounds').value; sendState(true); if(!S.duel.round)saveDuel(); } });
   $('#duel-time').addEventListener('change',()=>{if(S.duel){S.duel.cfg.unlimited=$('#duel-time').value==='unlimited';sendState(true);}});
-  $('#duel-diff').addEventListener('change', () => { if (S.duel) { S.duel.cfg.diff = $('#duel-diff').value; sendState(true); } });
+  $('#duel-diff').addEventListener('change', () => { if (S.duel) { S.duel.cfg.diff = $('#duel-diff').value; sendState(true); if(!S.duel.round)saveDuel(); } });
   // jeu
   $('#btn-shoot').addEventListener('click', shoot);
   $('#btn-zoom-in').addEventListener('click', () => zoomBy(0.5));
@@ -2223,13 +2224,15 @@ function newDuel(role, code, id) {
     synced: {},              // r → horloge calée sur celle de l'hôte
     found: {}, asked: {}, timeout: {}, ready: {}, path: {},
     opp: { name: '', found: {}, asked: {}, ready: {}, path: {}, seen: 0, left: false },
+    confirmed:false, token:MonNet.randomId(), started:Date.now(), lastRelay:0,
     hb: 0, launching: false,
   };
 }
 function connectDuel(d) {
-  d.net = MonNet.open({ code: d.code, role: d.role, id: d.id, onMsg: onDuelMsg, onLink: () => renderOpp() });
+  d.started=Date.now();d.lastRelay=0;d.confirmed=false;d.opp.seen=0;d.opp.name='';d.opp.left=false;d.token=MonNet.randomId();
+  d.net = MonNet.open({ code: d.code, role: d.role, id: d.id, onMsg: m=>{if(S.duel===d)onDuelMsg(m);}, onLink: kind=>{if(S.duel!==d)return;if(kind==='p2p'||kind==='relay'||kind==='ready')sendState(true);if(!d.round)renderLobby();else renderOpp();} });
   clearInterval(d.hb);
-  d.hb = setInterval(() => sendState(), 3000);
+  d.hb = setInterval(() => {if(S.duel!==d)return;sendState();if(!d.round)renderLobby();}, 2500);
   sendState(true);
 }
 function createRoom(investigation=false, hunt=false) {
@@ -2252,42 +2255,42 @@ function joinRoom(code) {
   S.mode = 'duel';
   connectDuel(S.duel);
   showLobby();
-  const d = S.duel;
-  setTimeout(() => {
-    if (S.duel === d && !d.opp.seen) {
-      leaveDuel(false);
-      homeError(`${tr('Personne ne répond dans la salle')} ${code}. ${tr('Vérifie le code et que ton adversaire a toujours la page ouverte.')}`);
-    }
-  }, 25000);
+  // Ne pas expulser l’invité : reconnexion automatique et bouton Réessayer.
 }
 function showLobby() {
   const d = S.duel;
   show('scr-lobby');
   $('#lobby-code').textContent = d.code;
   $('#lobby-link').value = inviteLink(d.code);
-  renderLobby();
+  renderLobby();saveDuel();
 }
 function renderLobby() {
   const d = S.duel;
   if (!d || d.round) return;
   const host = d.role === 'host';
   const meRow = `<div class="m-player">${host ? '👑 ' : ''}${esc(S.name)} <small>(${esc(tr('toi'))})</small></div>`;
-  const oppRow = d.opp.name
+  const online=!!d.opp.name&&!d.opp.left&&Date.now()-d.opp.seen<20000;
+  const ready=online&&Array.isArray(d.opp.discovered)&&(d.confirmed||!d.opp.protocol);
+  const oppRow = online
     ? `<div class="m-player">${host ? '' : '👑 '}${esc(d.opp.name)} <small>✓ ${esc(tr('connecté'))}</small></div>`
     : `<div class="m-player waiting">${esc(tr(host ? 'En attente d\'un adversaire…' : 'Connexion à la salle…'))}</div>`;
   $('#lobby-players').innerHTML = host ? meRow + oppRow : oppRow + meRow;
   $('#lobby-host').hidden = !host;
-  $('#btn-go').disabled = !d.opp.name || d.launching || !Array.isArray(d.opp.discovered);
+  $('#btn-go').disabled = !ready || d.launching;
+  const net=d.net;const status=$('#lobby-network');
+  status.textContent=ready?'✓ Connexion établie · '+(net?.p2p?'directe':'relais')+' · Synchronisation terminée':online?'Synchronisation de la salle…':Date.now()-d.started>=60000?'Connexion difficile · vérifie le code et la page de ton adversaire.':'Connexion en cours · '+(net?.p2p?'directe':net?.relayState==='open'?'relais disponible':'recherche réseau');
+  if(!ready&&net?.relayError)status.textContent+=' · Relais : '+net.relayError;
+  status.dataset.ready=String(ready);
   $('#case-lobby-label').hidden=!d.cfg.investigation&&!d.cfg.hunt;
   $('#case-lobby-label').textContent=d.cfg.hunt?'Chasse aux indices · 6 missions photo par manche pour débloquer des indices. 2 000 pts au départ, −250 pts par indice acheté.':'Enquête · Dossier · Une manche';
   $('#lobby-status').textContent = host
-    ? tr(d.opp.name ? (Array.isArray(d.opp.discovered)?'Tout le monde est là : lance la partie !':'Synchronisation du MonuDex adverse… (même version requise)') : 'Envoie le lien (ou le code) à ton adversaire et garde cette page ouverte.')
-    : `${tr('En attente que l\'hôte lance la partie…')} (${tr('manches')} : ${d.cfg.rounds})`;
+    ? tr(online ? (ready?'Tout le monde est là : lance la partie !':'Synchronisation du MonuDex adverse… (même version requise)') : 'Envoie le lien (ou le code) à ton adversaire et garde cette page ouverte.')
+    : ready?`${tr('En attente que l\'hôte lance la partie…')} (${tr('manches')} : ${d.cfg.rounds})`:'En attente de la confirmation de l’hôte…';
 }
 
 function packState() {
   const d = S.duel, r = d.round;
-  const o = { t: 'st', name: S.name, r, found: d.found, asked: d.asked, ready: d.ready, investigationProgress:caseProgress(), hunt: huntActive() ? huntScore() : undefined, huntPoints:huntActive()?huntPoints():undefined, discovered:discoveredIds(!!d.cfg.investigation), discoveryVersion:1 };
+  const o = { t: 'st', name: S.name, r, found: d.found, asked: d.asked, ready: d.ready, investigationProgress:caseProgress(), hunt: huntActive() ? huntScore() : undefined, huntPoints:huntActive()?huntPoints():undefined, discovered:discoveredIds(!!d.cfg.investigation), discoveryVersion:1, protocol:2, hello:d.token, ack:d.opp.token||null };
   if (d.role === 'host') {
     o.cfg = d.cfg;
     o.rounds = d.rounds.map((x) => ({ m: x.m, s: [x.spawn.pano, x.spawn.lat, x.spawn.lng, x.spawn.h, x.spawn.witness||null, x.spawn.clues||null], v: x.pic ? [x.pic.pano, x.pic.h, x.pic.p, x.pic.fov] : null }));
@@ -2299,7 +2302,7 @@ function sendState(imp) {
   const d = S.duel;
   if (!d || !d.net) return;
   // Relais seul : un état toutes les 9 s suffit (limite de débit de ntfy.sh)
-  if (!imp && !d.net.p2p && Date.now() - (d.lastRelay || 0) < 9000) return;
+  if (!imp && !d.net.p2p && Date.now() - (d.lastRelay || 0) < (d.round?9000:5000)) return;
   if (!d.net.p2p) d.lastRelay = Date.now();
   d.net.send(packState(), imp);
 }
@@ -2308,7 +2311,10 @@ function onDuelMsg(m) {
   const d = S.duel;
   if (!d) return;
   if (m.t === 'bye') { d.opp.left = true; renderOpp(); toast(`${d.opp.name || tr('Ton adversaire')} ${tr('a quitté le duel.')}`, 4000); if (!d.round) renderLobby(); return; }
-  const first = !d.opp.seen;
+  const first = !d.opp.seen||d.opp.left;
+  const changed=m.t==='st'&&m.hello&&m.hello!==d.opp.token;
+  if(changed){d.opp.token=m.hello;d.confirmed=false;}
+  if(m.t==='st'&&m.protocol===2){d.opp.protocol=2;if(m.ack===d.token)d.confirmed=true;}
   d.opp.seen = Date.now();
   d.opp.left = false;
   if (m.name) d.opp.name = String(m.name).slice(0, 16);
@@ -2328,8 +2334,8 @@ function onDuelMsg(m) {
     for (const r of Object.keys(m.ready || {})) if (!d.opp.ready[r]) { d.opp.ready[r] = 1; if (+r === d.round) { renderIntroWait(); maybeStartDuel(); } }
     if (d.role === 'guest') guestSync(m);
   }
-  if (first) sendState(true);
-  if (!d.round) renderLobby();
+  if (first||changed) sendState(true);
+  if (!d.round) {renderLobby();saveDuel();}
   else renderOpp();
 }
 function cleanFound(f) {
@@ -2378,7 +2384,7 @@ function guestSync(m) {
 async function hostStart() {
   const d = S.duel;
   if (!d || d.role !== 'host' || d.launching) return;
-  if(!Array.isArray(d.opp.discovered)){toast('Attente de la progression adverse. Vérifiez que vous utilisez tous les deux la dernière version.');return;}
+  if(!d.opp.name||d.opp.left||Date.now()-d.opp.seen>=20000||(d.opp.protocol&&!d.confirmed)||!Array.isArray(d.opp.discovered)){toast('Attente de la progression adverse. Vérifiez que vous utilisez tous les deux la dernière version.');return;}
   d.cfg = { investigation:!!d.cfg.investigation, hunt:!!d.cfg.hunt, unlimited:$('#duel-time').value==='unlimited', rounds: d.cfg.investigation?1:+$('#duel-rounds').value, diff: $('#duel-diff').value };
   await hostPrepareRound(1);
 }
@@ -2540,7 +2546,8 @@ function renderOpp() {
 // ---------- Sauvegarde / reprise après F5 ----------
 function saveDuel() {
   const d = S.duel;
-  if (!d || !d.round) return;
+  if (!d) return;
+  if(!d.round){store.set(DUEL_KEY,{code:d.code,role:d.role,id:d.id,cfg:d.cfg,round:0,t:Date.now()});return;}
   const v = !S.over && document.body.dataset.screen === 'scr-game' ? viewNow() : null;
   if (v) d.view = { ...v, r: d.round };
   store.set(DUEL_KEY, {
@@ -2551,7 +2558,7 @@ function saveDuel() {
 }
 function loadDuel() {
   const s = store.get(DUEL_KEY);
-  return s && s.code && s.round && Date.now() - s.t < DUEL_TTL ? s : null;
+  return s && s.code && Number.isInteger(s.round) && Date.now() - s.t < DUEL_TTL ? s : null;
 }
 async function rejoinDuel(s) {
   if (!checkIdentity()) return;
@@ -2561,6 +2568,7 @@ async function rejoinDuel(s) {
   Object.assign(d.opp, { discovered:s.oppDiscovered, name: s.oppName || '', found: s.oppFound || {}, asked: s.oppAsked || {}, ready: s.oppReady || {}, path: s.oppPath || {}, seen: Date.now() });
   S.duel = d;
   S.mode = 'duel';
+  if(!s.round){if(d.role==='host'){$('#duel-rounds').value=String(d.cfg.rounds);$('#duel-rounds').disabled=!!d.cfg.investigation;$('#duel-diff').value=d.cfg.diff;$('#duel-time').value=d.cfg.unlimited?'unlimited':'timed';}connectDuel(d);showLobby();return;}
   connectDuel(d);
   await playDuelRound(s.round);
   toast('Retour dans le duel.');
