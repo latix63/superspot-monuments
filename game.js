@@ -2279,7 +2279,7 @@ function renderLobby() {
   $('#lobby-host').hidden = !host;
   $('#btn-go').disabled = !d.opp.name || d.launching || !Array.isArray(d.opp.discovered);
   $('#case-lobby-label').hidden=!d.cfg.investigation&&!d.cfg.hunt;
-  $('#case-lobby-label').textContent=d.cfg.hunt?'Chasse aux indices · 4 indices cachés dans la rue à chaque manche':'Enquête · Dossier · Une manche';
+  $('#case-lobby-label').textContent=d.cfg.hunt?'Chasse aux indices · 6 missions photo par manche pour débloquer des indices. 2 000 pts au départ, −250 pts par indice acheté.':'Enquête · Dossier · Une manche';
   $('#lobby-status').textContent = host
     ? tr(d.opp.name ? (Array.isArray(d.opp.discovered)?'Tout le monde est là : lance la partie !':'Synchronisation du MonuDex adverse… (même version requise)') : 'Envoie le lien (ou le code) à ton adversaire et garde cette page ouverte.')
     : `${tr('En attente que l\'hôte lance la partie…')} (${tr('manches')} : ${d.cfg.rounds})`;
