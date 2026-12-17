@@ -1115,6 +1115,16 @@ const SOLO_HINT_AT=[60,120,240,360,480,600];
 const SOLO_HINT_SEQ=[0,1,2,4,5];
 function soloHintUnlocked(ms,asked){return Math.min(6,Math.max(SOLO_HINT_AT.filter(t=>ms>=t*1000).length,Number(asked)||0));}
 function soloHintNext(ms,asked){const n=soloHintUnlocked(ms,asked);return n===6?null:Math.max(0,SOLO_HINT_AT[n]*1000-ms);}
+// Duel chasse sur grand écran : la manche et l'adversaire passent au-dessus de « Quitter »,
+// pour que points, indices et missions restent exactement à la place du solo.
+function placeDuelCard(){
+ const card=$('#hud-duel-card'),right=$('#hud-right');if(!card)return;
+ const move=!!S.duel&&huntActive()&&matchMedia('(min-width:721px)').matches;
+ const box=move?card:right;
+ for(const el of [$('#hud-round'),$('#hud-opp')])if(el.parentElement!==box)box.append(el);
+ card.hidden=!move;
+}
+addEventListener('resize',()=>{if(S.duel)placeDuelCard();});
 const classicSoloPoints=()=>Math.max(0,2000-250*(S.req||0));
 function renderHuntControls(){
  const classic=classicSoloHints(),on=huntActive()||classic;
@@ -1123,6 +1133,7 @@ function renderHuntControls(){
  const slot=$(on?'#hunt-buy-slot':'#classic-hint-slot'),hintBtn=$('#btn-hint');if(hintBtn.parentElement!==slot)slot.append(hintBtn);
  $('#hud-right').hidden=!on&&!S.duel;
  $('#scr-game').classList.toggle('hunt-hud',on);
+ placeDuelCard();
  if(!on){$('#btn-hint').disabled=false;return;}
  if(classic){
   const n=soloHintUnlocked(hintEl(),S.asked),next=soloHintNext(hintEl(),S.asked),span=(SOLO_HINT_AT[n]-(SOLO_HINT_AT[n-1]||0))*1000;
@@ -2253,7 +2264,7 @@ function joinRoom(code) {
   code = String(code || '').trim().toUpperCase();
   if (!/^[A-Z0-9]{5}$/.test(code)) { $('#home-error').textContent = 'Le code de la salle fait 5 caractères.'; return; }
   const saved = loadDuel();
-  if (saved && saved.code === code) { rejoinDuel(saved); return; }
+  if (saved && saved.code === code && saved.role === 'guest') { rejoinDuel(saved); return; }
   leaveDuel(false);
   S.duel = newDuel('guest', code);
   S.mode = 'duel';
@@ -2268,13 +2279,17 @@ function showLobby() {
   $('#lobby-link').value = inviteLink(d.code);
   renderLobby();saveDuel();
 }
+// Les deux joueurs doivent avoir la même version : sinon l'ancien jeu ne connaît pas le mode choisi
+const sameGameVersion=d=>!GAME_VERSION||!d.opp.name||(d.opp.gv||0)===+GAME_VERSION;
+const versionWarning=d=>`⚠ ${d.opp.name||'Ton adversaire'} n’a pas la même version du jeu (toi v${GAME_VERSION}, ${d.opp.name||'lui'} ${d.opp.gv?'v'+d.opp.gv:'une ancienne version'}). Faites tous les deux Ctrl+F5, puis revenez dans la salle.`;
 function renderLobby() {
   const d = S.duel;
   if (!d || d.round) return;
   const host = d.role === 'host';
   const meRow = `<div class="m-player">${host ? '👑 ' : ''}${esc(S.name)} <small>(${esc(tr('toi'))})</small></div>`;
   const online=!!d.opp.name&&!d.opp.left&&Date.now()-d.opp.seen<20000;
-  const ready=online&&d.cfgReceived&&Array.isArray(d.opp.discovered)&&(d.confirmed||!d.opp.protocol);
+  const sameVersion=sameGameVersion(d);
+  const ready=online&&sameVersion&&d.cfgReceived&&Array.isArray(d.opp.discovered)&&(d.confirmed||!d.opp.protocol);
   const oppRow = online
     ? `<div class="m-player">${host ? '' : '👑 '}${esc(d.opp.name)} <small>✓ ${esc(tr('connecté'))}</small></div>`
     : `<div class="m-player waiting">${esc(tr(host ? 'En attente d\'un adversaire…' : 'Connexion à la salle…'))}</div>`;
@@ -2286,18 +2301,18 @@ function renderLobby() {
   if(!ready&&net?.relayError)status.textContent+=' · Relais : '+net.relayError;
   status.dataset.ready=String(ready);
   window.renderLobbyInvite?.();
-  status.hidden=ready;
+  status.hidden=ready||(online&&!sameVersion);
   $('#btn-lobby-retry').hidden=ready;
-  $('#case-lobby-label').hidden=!d.cfg.investigation&&!d.cfg.hunt;
-  $('#case-lobby-label').textContent=d.cfg.hunt?'Chasse aux indices · 6 missions photo par manche pour débloquer des indices. 2 000 pts au départ, −250 pts par indice acheté.':'Enquête · Dossier · Une manche';
-  $('#lobby-status').textContent = host
+  $('#case-lobby-label').hidden=!d.cfgReceived;
+  $('#case-lobby-label').textContent=!d.cfg.hunt&&!d.cfg.investigation?'Duel classique · photo et indices qui arrivent avec le temps':d.cfg.hunt?'Chasse aux indices · 6 missions photo par manche pour débloquer des indices. 2 000 pts au départ, −250 pts par indice acheté.':'Enquête · Dossier · Une manche';
+  $('#lobby-status').textContent = online&&!sameVersion ? versionWarning(d) : host
     ? tr(online ? (ready?'Tout le monde est là : lance la partie !':'Synchronisation du MonuDex adverse… (même version requise)') : 'Envoie le lien (ou le code) à ton adversaire et garde cette page ouverte.')
     : ready?`${tr('En attente que l\'hôte lance la partie…')} (${tr('manches')} : ${d.cfg.rounds})`:'En attente de la confirmation de l’hôte…';
 }
 
 function packState() {
   const d = S.duel, r = d.round;
-  const o = { t: 'st', name: S.name, r, found: d.found, asked: d.asked, ready: d.ready, investigationProgress:caseProgress(), hunt: huntActive() ? huntScore() : undefined, huntPoints:huntActive()?huntPoints():undefined, discovered:discoveredIds(!!d.cfg.investigation), discoveryVersion:1, protocol:2, hello:d.token, ack:d.opp.token||null };
+  const o = { t: 'st', name: S.name, r, found: d.found, asked: d.asked, ready: d.ready, investigationProgress:caseProgress(), hunt: huntActive() ? huntScore() : undefined, huntPoints:huntActive()?huntPoints():undefined, discovered:discoveredIds(!!d.cfg.investigation), discoveryVersion:1, protocol:2, gv:+GAME_VERSION||0, hello:d.token, ack:d.opp.token||null };
   if (d.role === 'host') {
     o.cfg = {...d.cfg, mode:duelMode(d.cfg)};
     o.rounds = d.rounds.map((x) => ({ m: x.m, mode: x.mode||duelMode(d.cfg), s: [x.spawn.pano, x.spawn.lat, x.spawn.lng, x.spawn.h, x.spawn.witness||null, x.spawn.clues||null], v: x.pic ? [x.pic.pano, x.pic.h, x.pic.p, x.pic.fov] : null }));
@@ -2321,6 +2336,7 @@ function onDuelMsg(m) {
   const first = !d.opp.seen||d.opp.left;
   const changed=m.t==='st'&&m.hello&&m.hello!==d.opp.token;
   if(changed){d.opp.token=m.hello;d.confirmed=false;}
+  if(m.t==='st')d.opp.gv=Number.isFinite(+m.gv)?+m.gv:0;
   if(m.t==='st'&&m.protocol===2){d.opp.protocol=2;if(m.ack===d.token)d.confirmed=true;}
   d.opp.seen = Date.now();
   d.opp.left = false;
@@ -2400,6 +2416,7 @@ function guestSync(m) {
 async function hostStart() {
   const d = S.duel;
   if (!d || d.role !== 'host' || d.launching) return;
+  if(d.opp.name&&!sameGameVersion(d)){toast(versionWarning(d),6000);renderLobby();return;}
   if(!d.opp.name||d.opp.left||Date.now()-d.opp.seen>=20000||(d.opp.protocol&&!d.confirmed)||!Array.isArray(d.opp.discovered)){toast('Attente de la progression adverse. Vérifiez que vous utilisez tous les deux la dernière version.');return;}
   d.cfg = { mode:duelMode(d.cfg), investigation:!!d.cfg.investigation, hunt:!!d.cfg.hunt, unlimited:$('#duel-time').value==='unlimited', rounds: d.cfg.investigation?1:+$('#duel-rounds').value, diff: $('#duel-diff').value };
   await hostPrepareRound(1);
