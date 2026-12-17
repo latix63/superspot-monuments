@@ -9,10 +9,12 @@ const norm=v=>v.trim().toUpperCase().replace(/[- ]/g,'');
 const valid=v=>/^[A-F0-9]{16}$/.test(v);
 const name=()=>q('m-name').value.trim().slice(0,16);
 const status=t=>q('chat-status').textContent=t;
+let showOwn=false;
+const label=(code,l)=>l&&l!==code?l:'Contact '+([...contacts.keys()].indexOf(code)+1);
 function send(m){if(ws?.readyState!==1)return false;try{ws.send(JSON.stringify(m));return true;}catch{return false;}}
 function badge(){document.querySelectorAll('.chat-unread').forEach(e=>{e.hidden=!unread;e.textContent=String(unread);});}
 function saveContacts(){cfg.contacts=Object.fromEntries([...contacts].slice(-30));persist();}
-function select(code){active=code;cfg.active=code;persist();if(!contacts.has(code)){contacts.set(code,code);saveContacts();}q('chat-to').value=code;render();}
+function select(code){active=code;cfg.active=code;persist();if(!contacts.has(code)){contacts.set(code,code);saveContacts();}q('chat-to').value='';render();}
 function renderLobbyInvite(){
  const box=q('lobby-invite-actions'),d=S.duel;
  if(!box)return;
@@ -24,13 +26,12 @@ function renderLobbyInvite(){
  const signature=JSON.stringify(list);
  if(pick.dataset.contacts!==signature){
   pick.replaceChildren();
-  for(const [code,label] of list){const opt=document.createElement('option');opt.value=code;opt.textContent=label===code?'Contact · '+code.slice(-6):label;pick.append(opt);}
+  for(const [code,name] of list){const opt=document.createElement('option');opt.value=code;opt.textContent=label(code,name);pick.append(opt);}
   const add=document.createElement('option');add.value='__add';add.textContent='+ Ajouter un contact';pick.append(add);
   pick.dataset.contacts=signature;
  }
  pick.value=active||'__add';pick.hidden=false;
- const label=contacts.get(active);
- b.textContent=label?'Inviter '+(label===active?'ce contact':label):'Choisir un contact';
+ b.textContent=active?'Inviter '+label(active,contacts.get(active)):'Choisir un contact';
  b.disabled=false;
  q('lobby-invite-feedback').textContent=active&&!ready?(enabled?'Connexion à la messagerie…':'Active la messagerie pour inviter ce contact.'):'';
 
@@ -47,9 +48,11 @@ function inviteNotice(m){
  while(tray.children.length>=3)tray.firstElementChild.remove();tray.append(card);
 }
 function render(){
- q('chat-own').textContent=own||'—';q('chat-copy').disabled=!own;
+ if(!own)showOwn=false;
+ q('chat-own').textContent=own||'—';q('chat-own').hidden=!showOwn;q('chat-copy').disabled=!own;
+ const rv=q('chat-reveal');rv.disabled=!own;rv.textContent=showOwn?'Masquer mon code':'Afficher mon code';rv.setAttribute('aria-expanded',String(showOwn));
  const list=q('chat-contacts');list.replaceChildren();
- for(const [code,label] of contacts){const b=document.createElement('button');b.type='button';b.className='m-btn';b.textContent=label;b.setAttribute('aria-pressed',String(code===active));b.onclick=()=>select(code);list.append(b);}
+ for(const [code,name] of contacts){const b=document.createElement('button');b.type='button';b.className='m-btn';b.textContent=label(code,name);b.setAttribute('aria-pressed',String(code===active));b.onclick=()=>select(code);list.append(b);}
  const box=q('chat-messages');box.replaceChildren();
  for(const m of messages.filter(m=>m.from===active||m.to===active)){
   const el=document.createElement('div');el.className='chat-bubble'+(m.from===own?' mine':'');
@@ -105,9 +108,11 @@ q('lobby-invite-contact').onchange=e=>{if(e.target.value==='__add'){renderLobbyI
 q('lobby-add-contact').onclick=addLobbyContact;
 q('btn-chat-lobby').onclick=()=>{if(!active){addLobbyContact();return;}if(!ready){open();return;}if(S.duel?.role==='host'&&!S.duel.round)transmit(S.duel.code);};
 q('chat-close').onclick=()=>dlg.close();
+dlg.addEventListener('close',()=>{showOwn=false;render();});
 q('chat-contact').onsubmit=e=>{e.preventDefault();const code=norm(q('chat-to').value);if(!valid(code)||code===own){status('Code de contact invalide.');return;}select(code);};
 q('chat-compose').onsubmit=e=>{e.preventDefault();transmit();};
 q('chat-invite').onclick=()=>{if(S.duel?.role==='host'&&!S.duel.round)transmit(S.duel.code);};
+q('chat-reveal').onclick=()=>{showOwn=!showOwn;render();};
 q('chat-copy').onclick=async()=>{try{await navigator.clipboard.writeText(own);status('Code copié');}catch{status('Copie manuellement ton code de contact.');}};
 q('chat-off').onclick=()=>{enabled=false;cfg.enabled=false;persist();clearTimeout(timer);ws?.close();ws=null;ready=false;own='';pending.clear();status('Messagerie désactivée');render();dlg.close();};
 q('m-name').addEventListener('change',()=>{if(name()){if(ready)send({type:'name',name:name()});else connect();}});

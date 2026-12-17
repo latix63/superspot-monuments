@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="style.css?v=81">
+  <link rel="stylesheet" href="style.css?v=82">
 </head>
 <body data-screen="scr-home">
 
@@ -289,7 +289,7 @@
   <header class="chat-header"><h2 id="chat-title">Messagerie</h2><button class="m-btn" id="chat-close" type="button" aria-label="Fermer">×</button></header>
   <div class="chat-body">
     <p id="chat-status" role="status">Connexion…</p>
-    <div class="chat-code"><div><small>Ton code de contact</small><strong id="chat-own" translate="no">—</strong></div><button class="m-btn" id="chat-copy" type="button" disabled>Copier</button></div>
+    <div class="chat-code"><div><small>Ton code de contact</small><strong id="chat-own" translate="no" hidden>—</strong></div><div class="chat-code-actions"><button class="m-btn ghost" id="chat-reveal" type="button" aria-controls="chat-own" aria-expanded="false" disabled>Afficher mon code</button><button class="m-btn" id="chat-copy" type="button" disabled>Copier</button></div></div>
     <p class="chat-note">Partage ce code avec ton ami une seule fois. Messages en direct uniquement, sans historique serveur.</p>
     <form id="chat-contact"><label for="chat-to">Code du contact</label><div class="chat-row"><input id="chat-to" maxlength="19" autocomplete="off" spellcheck="false" placeholder="Code à 16 caractères"><button class="m-btn" type="submit">Ouvrir</button></div></form>
     <div id="chat-contacts" aria-label="Conversations"></div>
@@ -306,9 +306,9 @@
 <script src="data.js?v=11" defer></script>
 <script src="net.js?v=9" defer></script>
 <script src="cases.js?v=38" defer></script>
-<script src="game.js?v=81" defer></script>
+<script src="game.js?v=82" defer></script>
 <script src="sync.js?v=10" defer></script>
-<script src="chat.js?v=3" defer></script>
+<script src="chat.js?v=4" defer></script>
 <div id="case-news" class="case-news" role="dialog" aria-label="Une du journal" hidden></div>
 </body>
 </html>
