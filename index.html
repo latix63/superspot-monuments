@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="style.css?v=74">
+  <link rel="stylesheet" href="style.css?v=75">
 </head>
 <body data-screen="scr-home">
 
@@ -27,6 +27,7 @@
         <button class="m-btn lang-btn" id="btn-lang" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Language"><img id="lang-flag" src="" alt="" width="22" height="16"><b id="lang-code">FR</b></button>
         <div class="lang-menu" id="lang-menu" hidden></div>
       </div>
+      <button id="btn-chat" class="m-btn" type="button" aria-haspopup="dialog">Messagerie <span class="chat-unread" hidden></span></button>
       <button id="btn-settings" class="m-btn" type="button" aria-label="Paramètres" aria-haspopup="dialog" aria-controls="settings"><svg class="symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path stroke-width="2.8" d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42m0-14.14-1.42 1.42M6.35 17.65l-1.42 1.42"/></svg><span>Paramètres</span></button>
     </div>
   </header>
@@ -146,6 +147,7 @@
       </label>
       <label class="m-field"><span>Temps</span><select id="duel-time"><option value="timed">Chronométré</option><option value="unlimited">Illimité</option></select></label><button class="m-btn primary big" id="btn-go" type="button" disabled>Lancer la partie</button>
     </div>
+    <button class="m-btn" id="btn-chat-lobby" type="button">Messagerie <span class="chat-unread" hidden></span></button>
     <p class="m-status" id="lobby-network" role="status" aria-live="polite"></p>
     <p class="m-status" id="lobby-status"></p>
     <button class="m-btn ghost" id="btn-lobby-retry" type="button">Réessayer la connexion</button>
@@ -281,6 +283,20 @@
   <footer><button type="button" class="m-btn ghost" id="close-settings" autofocus>Fermer</button></footer>
 </dialog>
 
+<dialog id="chat-dialog" aria-labelledby="chat-title">
+  <header class="chat-header"><h2 id="chat-title">Messagerie</h2><button class="m-btn" id="chat-close" type="button" aria-label="Fermer">×</button></header>
+  <div class="chat-body">
+    <p id="chat-status" role="status">Connexion…</p>
+    <div class="chat-code"><div><small>Ton code de contact</small><strong id="chat-own" translate="no">—</strong></div><button class="m-btn" id="chat-copy" type="button" disabled>Copier</button></div>
+    <p class="chat-note">Partage ce code avec ton ami une seule fois. Messages en direct uniquement, sans historique serveur.</p>
+    <form id="chat-contact"><label for="chat-to">Code du contact</label><div class="chat-row"><input id="chat-to" maxlength="19" autocomplete="off" spellcheck="false" placeholder="Code à 16 caractères"><button class="m-btn" type="submit">Ouvrir</button></div></form>
+    <div id="chat-contacts" aria-label="Conversations"></div>
+    <div id="chat-messages" role="log" aria-live="polite"></div>
+    <form id="chat-compose"><div class="chat-row"><input id="chat-text" maxlength="500" placeholder="Ton message…" aria-label="Message" autocomplete="off"><button class="m-btn primary" id="chat-send" type="submit" disabled>Envoyer</button></div></form>
+    <button class="m-btn primary" id="chat-invite" type="button" hidden>Envoyer une invitation au duel</button>
+    <button class="m-btn ghost" id="chat-off" type="button">Désactiver la messagerie</button>
+  </div>
+</dialog>
 <div class="loading" id="loading" hidden><div class="spinner"></div><p id="loading-text">Chargement…</p></div>
 
 <script src="i18n.js?v=7"></script>
@@ -288,8 +304,9 @@
 <script src="data.js?v=11" defer></script>
 <script src="net.js?v=9" defer></script>
 <script src="cases.js?v=38" defer></script>
-<script src="game.js?v=74" defer></script>
+<script src="game.js?v=75" defer></script>
 <script src="sync.js?v=10" defer></script>
+<script src="chat.js?v=1" defer></script>
 <div id="case-news" class="case-news" role="dialog" aria-label="Une du journal" hidden></div>
 </body>
 </html>
