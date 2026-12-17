@@ -98,6 +98,10 @@ function dexCard(m, best) {
   const flag = `<img data-cc="${esc(m.cc)}" src="${flagUrl(m.cc)}" alt="${country}" title="${country}" width="26" height="19">`;
   if (m.pending) {
     const checked = (store.get(LOT_TEST_KEY)||{})[m.lotId]?.visual;
+    if (checked !== true && !best[m.id]) {
+      // Lieu à tester pas encore découvert : seul le drapeau reste lisible.
+      return `<button type="button" class="dex-item dex-pending dex-pending-hidden rarity-${rarityIndex(m)}" data-lot="${m.lotId}" aria-label="${esc(country)} · ${esc(dexLabel('À tester','To test'))}">${flag}<span class="dex-blur" aria-hidden="true"></span></button>`;
+    }
     return `<button type="button" class="dex-item dex-pending rarity-${rarityIndex(m)}" data-lot="${m.lotId}">${flag}<span>${esc(mText(m,'name'))}<small>${esc(mText(m,'city'))} · ${checked===true?dexLabel('Test validé','Test passed'):dexLabel('À tester','To test')}</small></span><b>${esc(rarityName(m))}</b></button>`;
   }
   if (!best[m.id]) {
