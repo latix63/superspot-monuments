@@ -1032,7 +1032,8 @@ function caseNewspaper(found,total,g){
 //  d'abord la photo du monument, puis les indices.
 //  Codage dans S.huntFound : 100+j mission j réussie, 200+j mission j passée.
 // =====================================================================
-const huntActive=()=>S.mode==='solo'?!!S.solo?.hunt:S.mode==='duel'&&!!S.duel?.cfg.hunt;
+const duelMode=cfg=>cfg?.mode==='hunt'||cfg?.hunt===true?'hunt':cfg?.mode==='investigation'||cfg?.investigation===true?'investigation':'classic';
+const huntActive=()=>S.mode==='solo'?!!S.solo?.hunt:S.mode==='duel'&&duelMode(S.duel?.roundMode?{mode:S.duel.roundMode}:S.duel?.cfg)==='hunt';
 const MISSION_N=6,MISSION_PLACES=4,MISSION_R=400,MISSION_MODELS=['gemini-3.5-flash-lite','gemini-3.1-flash-lite'];
 const MISSIONS=[
  {k:'boulangerie',name:'une boulangerie',osm:['shop','bakery|pastry'],what:'a bakery or pastry shop (boulangerie, pâtisserie, panadería, bakery…)'},
@@ -1745,6 +1746,8 @@ async function findMonumentView(m) {
 //  Manche (commune au solo et au duel)
 // ---------------------------------------------------------------------
 async function openRound({ m, spawn, pic = null, path = null, startAt, asked = 0, req = 0, found = null, view = null, tag = '', caseData=null, huntFound=null, huntLastHint=0, localHuntClues=null }) {
+  S.huntSearch?.ctl?.abort();
+  $('#intro-photo').hidden=true;$('#intro-photo').removeAttribute('src');$('#intro-credit').hidden=true;$('#hint-photo-wrap').hidden=true;
   S.huntLastHint=Number.isFinite(huntLastHint)?huntLastHint:0; S.huntPopupKey=''; $('#hunt-mission').classList.remove('expanded');$('#hunt-panel-toggle').setAttribute('aria-expanded','false'); $('#hunt-active-popup').hidden=true; clearTimeout(S.huntActiveT);
   S.huntFound=Array.isArray(huntFound)?huntFound.filter(i=>Number.isInteger(i)&&i>=100&&i<200):[]; S.huntRoundToken={};S.monumentCheck=null;S.huntSkippedKinds=new Map();S.huntLastSkippedKind=null;S.huntSearch=null;S.missionBusy=false;S.localHuntClues=newHuntSlots(localHuntClues,spawn.clues); if(S.huntCircle){S.huntCircle.setMap(null);S.huntCircle=null;} S.huntCircleKey='';
   S.caseData=Object.assign(newCase(),caseData||{}); $('#case-photo').removeAttribute('src'); delete $('#case-photo').dataset.case; $('#case-message').textContent=''; $('#case-choices').dataset.key='';$('#case-stamp').className='case-stamp'; $('#case-proof-title').textContent='Sélectionne une preuve'; $('#case-proof-text').textContent=''; $('#case-decoded').textContent=''; $('#case-decode').hidden=true;
@@ -1808,10 +1811,10 @@ function showIntro(first) {
   img.hidden = true;
   credit.hidden = true;
   img.alt = mText(m, 'name');
-  const shownFor = m.id;
+  const shownFor = m.id, introRound=S.huntRoundToken;
   if (!huntPhotoOn()) { $('#intro').hidden = false; renderIntroWait(); return; }
   wikiPhoto(m).then((src) => {
-    if (!S.m || S.m.id !== shownFor || caseActive()) return;
+    if (!S.m || S.m.id !== shownFor || S.huntRoundToken!==introRound || caseActive() || !huntPhotoOn()) return;
     if (src) { img.src = src; img.hidden = false; credit.hidden = false; }
     else if (S.pic) { img.src = staticUrl(S.pic); img.hidden = false; }
   });
@@ -2217,7 +2220,8 @@ const inviteLink = (code) => `${location.href.split('#')[0]}#salle=${code}`;
 function newDuel(role, code, id) {
   return {
     role, code, id: id || MonNet.randomId(), net: null,
-    cfg: { rounds: 3, diff: 'normal' },
+    cfg: { rounds: 3, diff: 'normal', mode: 'classic' },
+    cfgReceived: role==='host', roundMode: null,
     rounds: [],              // [{ m, spawn }] choisis par l'hôte
     round: 0,                // manche en cours (1…), 0 = salle d'attente
     startAt: {},             // r → début local de la manche
@@ -2239,7 +2243,7 @@ function createRoom(investigation=false, hunt=false) {
   leaveDuel(false);
   S.duel = newDuel('host', randomCode());
   S.mode = 'duel';
-  S.duel.cfg.investigation=investigation; S.duel.cfg.hunt=hunt; S.duel.cfg.rounds=investigation?1:3;
+  S.duel.cfg.investigation=investigation; S.duel.cfg.hunt=hunt; S.duel.cfg.mode=hunt?'hunt':investigation?'investigation':'classic'; S.duel.cfg.rounds=investigation?1:3;
   $('#duel-rounds').value = investigation?'1':'3'; $('#duel-rounds').disabled=investigation;
   $('#duel-diff').value = 'normal'; $('#duel-time').value=$('#solo-time').value; S.duel.cfg.unlimited=$('#duel-time').value==='unlimited';
   connectDuel(S.duel);
@@ -2270,7 +2274,7 @@ function renderLobby() {
   const host = d.role === 'host';
   const meRow = `<div class="m-player">${host ? '👑 ' : ''}${esc(S.name)} <small>(${esc(tr('toi'))})</small></div>`;
   const online=!!d.opp.name&&!d.opp.left&&Date.now()-d.opp.seen<20000;
-  const ready=online&&Array.isArray(d.opp.discovered)&&(d.confirmed||!d.opp.protocol);
+  const ready=online&&d.cfgReceived&&Array.isArray(d.opp.discovered)&&(d.confirmed||!d.opp.protocol);
   const oppRow = online
     ? `<div class="m-player">${host ? '' : '👑 '}${esc(d.opp.name)} <small>✓ ${esc(tr('connecté'))}</small></div>`
     : `<div class="m-player waiting">${esc(tr(host ? 'En attente d\'un adversaire…' : 'Connexion à la salle…'))}</div>`;
@@ -2295,8 +2299,8 @@ function packState() {
   const d = S.duel, r = d.round;
   const o = { t: 'st', name: S.name, r, found: d.found, asked: d.asked, ready: d.ready, investigationProgress:caseProgress(), hunt: huntActive() ? huntScore() : undefined, huntPoints:huntActive()?huntPoints():undefined, discovered:discoveredIds(!!d.cfg.investigation), discoveryVersion:1, protocol:2, hello:d.token, ack:d.opp.token||null };
   if (d.role === 'host') {
-    o.cfg = d.cfg;
-    o.rounds = d.rounds.map((x) => ({ m: x.m, s: [x.spawn.pano, x.spawn.lat, x.spawn.lng, x.spawn.h, x.spawn.witness||null, x.spawn.clues||null], v: x.pic ? [x.pic.pano, x.pic.h, x.pic.p, x.pic.fov] : null }));
+    o.cfg = {...d.cfg, mode:duelMode(d.cfg)};
+    o.rounds = d.rounds.map((x) => ({ m: x.m, mode: x.mode||duelMode(d.cfg), s: [x.spawn.pano, x.spawn.lat, x.spawn.lng, x.spawn.h, x.spawn.witness||null, x.spawn.clues||null], v: x.pic ? [x.pic.pano, x.pic.h, x.pic.p, x.pic.fov] : null }));
     if (r && d.startAt[r]) o.el = Date.now() - d.startAt[r];
   }
   return o;
@@ -2328,6 +2332,8 @@ function onDuelMsg(m) {
     if (m.r === d.round && document.body.dataset.screen === 'scr-result') renderDuelResult();
   }
   if (m.t === 'st') {
+    // Le mode de l’hôte doit être connu avant tout traitement de la manche ou des indices.
+    if(d.role==='guest'&&m.cfg)syncDuelConfig(d,m.cfg);
     if(m.discoveryVersion===1&&Array.isArray(m.discovered)){const valid=new Set(officialPool().map(x=>x.id));d.opp.discovered=[...new Set(m.discovered.filter(id=>typeof id==='string'&&valid.has(id)))];}
     if(Number.isFinite(m.hunt)&&m.r===d.round)d.opp.hunt=Math.max(0,Math.min(6,m.hunt|0));
     if(Number.isFinite(m.huntPoints)&&m.r===d.round)d.opp.huntPoints=Math.max(0,Math.min(2000,m.huntPoints|0));
@@ -2369,11 +2375,18 @@ function mergeAsked(r, n) {
   }
 }
 // Invité : l'hôte décide de la config, des manches et de l'horloge
+function syncDuelConfig(d,cfg) {
+  const mode=duelMode(cfg);
+  if(d.round&&d.roundMode&&mode!==d.roundMode)return;
+  d.cfg={mode,investigation:mode==='investigation',hunt:mode==='hunt',unlimited:!!cfg.unlimited,rounds:[1,3,5].includes(+cfg.rounds)?+cfg.rounds:3,diff:cfg.diff in {easy:1,normal:1,hard:1}?cfg.diff:'normal'};
+  d.cfgReceived=true;
+}
 function guestSync(m) {
   const d = S.duel;
-  if (m.cfg) d.cfg = { investigation:!!m.cfg.investigation, hunt:!!m.cfg.hunt, unlimited:!!m.cfg.unlimited, rounds: [1, 3, 5].includes(+m.cfg.rounds) ? +m.cfg.rounds : 3, diff: m.cfg.diff in { easy: 1, normal: 1, hard: 1 } ? m.cfg.diff : 'normal' };
+  if (m.cfg) syncDuelConfig(d,m.cfg);
+  if(!d.cfgReceived)return;
   if (Array.isArray(m.rounds)) {
-    const rounds = m.rounds.map((x) => (x && byId(x.m) && Array.isArray(x.s) ? { m: x.m, spawn: { pano: String(x.s[0]), lat: +x.s[1], lng: +x.s[2], h: +x.s[3] || 0, witness:x.s[4]&&Number.isFinite(x.s[4].lat)&&Number.isFinite(x.s[4].lng)?x.s[4]:null, clues:Array.isArray(x.s[5])?x.s[5].filter(c=>c&&Number.isFinite(c.lat)&&Number.isFinite(c.lng)).slice(0,6).map(c=>({pano:String(c.pano||''),lat:+c.lat,lng:+c.lng,k:+c.k||0,z:c.z?1:0})):null }, pic: Array.isArray(x.v) ? { pano: String(x.v[0]), h: +x.v[1] || 0, p: +x.v[2] || 0, fov: +x.v[3] || 60 } : null } : null));
+    const rounds = m.rounds.map((x) => (x && byId(x.m) && Array.isArray(x.s) ? { m: x.m, mode: ['hunt','investigation','classic'].includes(x.mode)?x.mode:duelMode(d.cfg), spawn: { pano: String(x.s[0]), lat: +x.s[1], lng: +x.s[2], h: +x.s[3] || 0, witness:x.s[4]&&Number.isFinite(x.s[4].lat)&&Number.isFinite(x.s[4].lng)?x.s[4]:null, clues:Array.isArray(x.s[5])?x.s[5].filter(c=>c&&Number.isFinite(c.lat)&&Number.isFinite(c.lng)).slice(0,6).map(c=>({pano:String(c.pano||''),lat:+c.lat,lng:+c.lng,k:+c.k||0,z:c.z?1:0})):null }, pic: Array.isArray(x.v) ? { pano: String(x.v[0]), h: +x.v[1] || 0, p: +x.v[2] || 0, fov: +x.v[3] || 60 } : null } : null));
     if (rounds.every(Boolean) && rounds.length >= d.rounds.length) d.rounds = rounds;
   }
   const r = m.r | 0;
@@ -2388,7 +2401,7 @@ async function hostStart() {
   const d = S.duel;
   if (!d || d.role !== 'host' || d.launching) return;
   if(!d.opp.name||d.opp.left||Date.now()-d.opp.seen>=20000||(d.opp.protocol&&!d.confirmed)||!Array.isArray(d.opp.discovered)){toast('Attente de la progression adverse. Vérifiez que vous utilisez tous les deux la dernière version.');return;}
-  d.cfg = { investigation:!!d.cfg.investigation, hunt:!!d.cfg.hunt, unlimited:$('#duel-time').value==='unlimited', rounds: d.cfg.investigation?1:+$('#duel-rounds').value, diff: $('#duel-diff').value };
+  d.cfg = { mode:duelMode(d.cfg), investigation:!!d.cfg.investigation, hunt:!!d.cfg.hunt, unlimited:$('#duel-time').value==='unlimited', rounds: d.cfg.investigation?1:+$('#duel-rounds').value, diff: $('#duel-diff').value };
   await hostPrepareRound(1);
 }
 async function hostPrepareRound(r) {
@@ -2410,7 +2423,7 @@ async function hostPrepareRound(r) {
     const [spawn, pic] = await Promise.all([findSpawn(m, d.cfg.diff), findMonumentView(m)]);
     if(d.cfg.investigation)await prepareCaseWitness(spawn,m);
     if(d.cfg.hunt)spawn.clues=[];
-    d.rounds[r - 1] = { m: m.id, spawn, pic };
+    d.rounds[r - 1] = { m: m.id, mode:duelMode(d.cfg), spawn, pic };
     d.launching = false;
     await playDuelRound(r);
     sendState(true);
@@ -2433,13 +2446,19 @@ async function playDuelRound(r) {
   const d = S.duel;
   const x = d.rounds[r - 1];
   if (!x) return;
+  d.roundMode = x.mode||duelMode(d.cfg);
+  d.cfg.mode=d.roundMode;d.cfg.hunt=d.roundMode==='hunt';d.cfg.investigation=d.roundMode==='investigation';
   d.round = r;
   S.mode = 'duel';
   const done = d.found[r] || d.opp.found[r] || d.timeout[r] || (!d.cfg.unlimited && d.startAt[r] && Date.now() - d.startAt[r] >= MON.ROUND_MS);
   const view = d.view && d.view.r === r ? d.view : null;
+  d.openingRound=r;
   try {
-    await openRound({ m: byId(x.m), spawn: x.spawn, pic: x.pic || null, path: d.path[r] || null, startAt: d.startAt[r] || 0, asked: d.cfg.hunt?(d.asked[r]||0):Math.max(d.asked[r] || 0, d.opp.asked[r] || 0), req:d.cfg.hunt?(d.asked[r]||0):0, found: d.found[r] || null, view, caseData:d.caseData||null, huntFound:d.huntSave&&d.huntSave.r===r?d.huntSave.f:null, huntLastHint:d.huntSave?.r===r?(d.huntSave.lastHint||0):0, localHuntClues:d.huntSave?.r===r?d.huntSave.clues:null, tag: `${tr('Duel')} · ${tr('manche')} ${r}/${d.cfg.rounds}` });
+    await openRound({ m: byId(x.m), spawn: x.spawn, pic: x.pic || null, path: d.path[r] || null, startAt: d.startAt[r] || 0, asked: d.cfg.hunt?(d.asked[r]||0):Math.max(d.asked[r] || 0, d.opp.asked[r] || 0), req:d.cfg.hunt?(d.asked[r]||0):0, found: d.found[r] || null, view, caseData:d.caseData||null, huntFound:d.huntSave&&d.huntSave.r===r?d.huntSave.f:null, huntLastHint:d.huntSave?.r===r?(d.huntSave.lastHint||0):0, localHuntClues:d.huntSave?.r===r?d.huntSave.clues:null, tag: `${d.cfg.hunt?'CHASSE AUX INDICES · DUEL':tr('Duel')} · ${tr('manche')} ${r}/${d.cfg.rounds}` });
   } catch (e) { toast(e.message || String(e), 4000); }
+  finally { if(d.openingRound===r)d.openingRound=null; }
+  if(S.duel!==d||d.round!==r)return;
+  if(d.startAt[r])applyStart(r);
   $('#hud-round').textContent = `${tr('Manche')} ${r}/${d.cfg.rounds}`;
   $('#hud-opp').hidden = false;
   renderOpp();
@@ -2458,7 +2477,7 @@ function maybeStartDuel() {
 }
 function applyStart(r) {
   const d = S.duel;
-  if (!d || d.round !== r || !d.startAt[r] || S.startAt === d.startAt[r] || S.over) return;
+  if (!d || d.round !== r || !d.startAt[r] || S.startAt === d.startAt[r] || S.over || d.openingRound===r) return;
   S.startAt = d.startAt[r];
   if (!$('#intro').hidden) { $('#intro').hidden = true; toast('C\'est parti !'); }
   tickRound();
@@ -2567,7 +2586,7 @@ async function rejoinDuel(s) {
   if (!checkIdentity()) return;
   leaveDuel(false);
   const d = newDuel(s.role, s.code, s.id);
-  Object.assign(d, { huntSave:s.huntFound, caseData:s.caseData, cfg: s.cfg, rounds: s.rounds || [], order: s.order, startAt: s.startAt || {}, synced: s.synced || {}, found: s.found || {}, asked: s.asked || {}, timeout: s.timeout || {}, ready: s.ready || {}, path: s.path || {}, view: s.view });
+  Object.assign(d, { huntSave:s.huntFound, caseData:s.caseData, cfg: s.cfg, cfgReceived:true, rounds: s.rounds || [], order: s.order, startAt: s.startAt || {}, synced: s.synced || {}, found: s.found || {}, asked: s.asked || {}, timeout: s.timeout || {}, ready: s.ready || {}, path: s.path || {}, view: s.view });
   Object.assign(d.opp, { discovered:s.oppDiscovered, name: s.oppName || '', found: s.oppFound || {}, asked: s.oppAsked || {}, ready: s.oppReady || {}, path: s.oppPath || {}, seen: Date.now() });
   S.duel = d;
   S.mode = 'duel';
