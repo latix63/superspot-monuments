@@ -1,14 +1,13 @@
 // =====================================================================
 //  SUPERSPOT MONUMENTS — réseau du duel
-//  Même principe que le duel de SuperSpot : connexion directe PeerJS, et relais
-//  ntfy.sh (gratuit, sans compte) quand la box internet bloque la connexion directe.
+//  Relais WebSocket dédié (Render), PeerJS en secours, BroadcastChannel en test local.
 //  Les messages importants passent par les deux chemins ; les doublons sont ignorés.
 //  ?localnet dans l'adresse : deux onglets du même navigateur jouent ensemble (tests).
 // =====================================================================
 (function (root) {
   const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
   const PEER_PREFIX = 'superspot-mon-v1-';
-  const RELAY = 'https://ntfy.sh/superspot-mon-';
+  const RELAY = 'wss://superspot-monuments-relay.onrender.com/duel';
   const randomId = () => Math.random().toString(36).slice(2, 10);
 
   function loadPeerJs() {
@@ -27,7 +26,7 @@
     const local = /[?&]localnet\b/.test(location.search);
     const seen = new Set();
     const n = { code: opts.code, role: opts.role, id: opts.id || randomId(), closed: false, lastHeard: 0 };
-    let es = null, peer = null, conn = null, bc = null, retry = 0, pending = null, pendingAt = 0, peerRetry = null;
+    let ws = null, wsRetry = null, wsWatch = null, wsAttempts = 0, peer = null, conn = null, bc = null, retry = 0, pending = null, pendingAt = 0, peerRetry = null;
     n.relayState='connecting'; n.peerState=local?'local':'connecting'; n.relayError='';
     const link=kind=>{if(!n.closed)opts.onLink?.(kind);};
 
@@ -38,21 +37,32 @@
       if (opts.onMsg) opts.onMsg(m, via);
     }
 
-    // ---- relais ntfy.sh (ou BroadcastChannel en local) ----
-    if (local) {
-      bc = new BroadcastChannel(RELAY + n.code);
-      bc.onmessage = (e) => receive(e.data, 'relay'); n.relayState='open';
-    } else {
-      try {
-        es = new EventSource(`${RELAY}${n.code}/sse?since=0`);
-        es.onopen=()=>{n.relayState='open';n.relayError='';link('relay');};
-        es.onerror=()=>{n.relayState='retrying';link('error');};
-        es.onmessage = (e) => { try { receive(JSON.parse(JSON.parse(e.data).message), 'relay'); } catch (err) { /* message illisible */ } };
-      } catch (e) { es = null; n.relayState='retrying'; }
+    function scheduleRelay(){
+      if(n.closed||wsRetry||local)return;
+      wsRetry=setTimeout(()=>{wsRetry=null;startRelay();},Math.min(8000,1000*2**Math.min(wsAttempts++,3)));
     }
-    function relay(m) {
-      if (bc) { bc.postMessage(m); return; }
-      fetch(RELAY + n.code, { method: 'POST', body: JSON.stringify(m), keepalive: true }).then(r=>{if(!r.ok){n.relayError='HTTP '+r.status;link('error');}else n.relayError='';}).catch(()=>{n.relayError='Réseau indisponible';link('error');});
+    function startRelay(){
+      if(n.closed||local)return;
+      n.relayState='connecting';
+      const params=new URLSearchParams({code:n.code,role:n.role,id:n.id});
+      let current;
+      try{current=ws=new WebSocket(RELAY+'?'+params);}catch{n.relayError='Connexion impossible';scheduleRelay();return;}
+      wsWatch=setTimeout(()=>{if(ws===current&&n.relayState!=='open')current.close();},65000);
+      current.onmessage=e=>{
+        if(n.closed||ws!==current)return;
+        let m;try{m=JSON.parse(e.data);}catch{return;}
+        if(m.type==='relay-ready'){clearTimeout(wsWatch);wsAttempts=0;n.relayState='open';n.relayError='';link('relay');return;}
+        if(m.type==='relay-peer'){link('relay');return;}
+        receive(m,'relay');
+      };
+      current.onerror=()=>{if(ws!==current||n.closed)return;n.relayError='Connexion au serveur interrompue';link('error');};
+      current.onclose=e=>{if(ws!==current||n.closed)return;clearTimeout(wsWatch);ws=null;n.relayState='retrying';n.relayError=e.code===1008?'Place déjà occupée dans cette salle':'Reconnexion au serveur';link('error');scheduleRelay();};
+    }
+    if(local){bc=new BroadcastChannel('superspot-mon-'+n.code);bc.onmessage=e=>receive(e.data,'relay');n.relayState='open';}
+    else startRelay();
+    function relay(m){
+      if(bc){bc.postMessage(m);return;}
+      if(ws?.readyState===1&&n.relayState==='open'){try{ws.send(JSON.stringify(m));}catch{n.relayError='Envoi interrompu';}}
     }
 
     // ---- connexion directe ----
@@ -114,12 +124,12 @@
       const direct = n.p2p;
       // On écrit toujours sur la connexion directe si elle existe (c'est elle qui prouve qu'elle marche)
       let sent=false;if (conn?.open) { try { conn.send(m);sent=true; } catch (e) { /* le relais prend le relais */ } }
-      if (!direct || !sent || imp) relay(m);
+      if (n.relayState==='open' || !direct || !sent || imp) relay(m);
     };
     n.close = () => {
       n.closed = true;
       clearInterval(again);clearTimeout(peerRetry);if(pending){try{pending.close();}catch{}}
-      if (es) es.close();
+      clearTimeout(wsRetry);clearTimeout(wsWatch);if(ws){try{ws.close();}catch{}}
       if (bc) bc.close();
       if (conn) { try { conn.close(); } catch (e) { /* rien */ } }
       if (peer) { try { peer.destroy(); } catch (e) { /* rien */ } }
