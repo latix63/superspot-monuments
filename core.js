@@ -59,10 +59,10 @@
   const HINTS = [
     { at: 0, type: 'text', i: 0 },
     { at: 120, type: 'text', i: 1 },
-    { at: 240, type: 'distance' },
-    { at: 360, type: 'text', i: 2 },
-    { at: 480, type: 'compass' },
-    { at: 600, type: 'zone' },
+    { at: 240, type: 'text', i: 2 },
+    { at: 360, type: 'compass' },
+    { at: 480, type: 'zone' },
+    { at: 600, type: 'distance' },
   ];
   const ROUND_MS = 15 * 60 * 1000; // indices toutes les 2 min, fin de manche à 15 min
   function hintsUnlocked(elapsedMs, asked = 0) {
