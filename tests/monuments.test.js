@@ -107,7 +107,8 @@ for (const l of ['en', 'es', 'de', 'ru', 'zh']) {
 }
 const keys = Object.keys(dicts.en);
 for (const l of Object.keys(dicts)) assert.deepEqual(Object.keys(dicts[l]).sort(), keys.slice().sort(), `mêmes phrases en ${l}`);
-const game = fs.readFileSync(path.join(__dirname, '..', 'game.js'), 'utf8');
+const game = ['game.js', 'spectator.js'].map(file =>
+  fs.readFileSync(path.join(__dirname, '..', file), 'utf8')).join('\n');
 const used = new Set();
 for (const re of [/\btr\('((?:[^'\\]|\\.)*)'\)/g, /\btoast\('((?:[^'\\]|\\.)*)'/g, /textContent = '((?:[^'\\]|\\.)*)'/g, /\btr\(S\.duel \? '((?:[^'\\]|\\.)*)' : '((?:[^'\\]|\\.)*)'\)/g, /\? '((?:[^'\\]|\\.)*)'\s*:\s*'((?:[^'\\]|\\.)*)'/g]) {
   for (const m of game.matchAll(re)) for (const s of m.slice(1)) if (s && /\p{L}/u.test(s) && !/^[a-z -]+$/.test(s)) used.add(s.replace(/\\'/g, "'"));
@@ -119,7 +120,7 @@ for (const s of used) {
   assert.ok(s.trim() in dicts.en, `traduction manquante : « ${s} »`);
 }
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
-for (const s of ['Jouer en solo', 'Créer une salle', 'Lancer la partie', 'Monuments photographiés']) {
+for (const s of ['Jouer en solo', 'Créer une salle', 'Lancer la partie', 'Monuments photographiés', 'Mode spectateur', 'Carte', 'Ma photo']) {
   assert.ok(html.includes(s) && s in dicts.en, s);
 }
 console.log(`monuments : ${MONUMENTS.length} monuments, ${used.size} textes traduits, tests OK`);

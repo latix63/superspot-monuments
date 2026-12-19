@@ -1,5 +1,17 @@
 // SUPERSPOT MONUMENTS et choix du jeu — traduction zh (clé = texte français)
 I18N_SET({
+ "Carte": "地图",
+ "Ma photo": "我的照片",
+ "Mode spectateur": "观战模式",
+ "En direct": "实时",
+ "Signal interrompu": "信号中断",
+ "Connexion…": "连接中…",
+ "En attente de la position…": "正在等待位置信息…",
+ "Carte indisponible.": "地图不可用。",
+ "Street View indisponible. Essaie la carte.": "街景不可用，请试试地图。",
+ "Suivre le joueur": "跟随玩家",
+ "Tout le trajet": "完整路线",
+ "crée une salle, partage son code ou invite un contact. Quand l’autre joueur trouve le monument, tu es prévenu et tu continues à chercher. Il peut alors suivre tes déplacements sur la carte ou dans Street View. Les points se cumulent sur toutes les manches.": "创建房间并分享房间码，或邀请联系人。对方找到地标时，你会收到通知，可以继续寻找。此时对方可以通过地图或街景实时查看你的移动情况。所有回合的分数会累加。",
  "Aucun monument pour ces filtres.": "没有符合筛选条件的纪念碑。",
  "Photographie ton premier monument pour commencer ta collection.": "拍摄第一座纪念碑，开始收藏。",
  "Le cercle doré de ton plan : le témoin est quelque part dedans.": "证人在地图上的金色圆圈内。",

@@ -1,5 +1,17 @@
 // SUPERSPOT MONUMENTS et choix du jeu — traduction es (clé = texte français)
 I18N_SET({
+ "Carte": "Mapa",
+ "Ma photo": "Mi foto",
+ "Mode spectateur": "Modo espectador",
+ "En direct": "En directo",
+ "Signal interrompu": "Señal perdida",
+ "Connexion…": "Conectando…",
+ "En attente de la position…": "Esperando la posición…",
+ "Carte indisponible.": "Mapa no disponible.",
+ "Street View indisponible. Essaie la carte.": "Street View no está disponible. Prueba el mapa.",
+ "Suivre le joueur": "Seguir al jugador",
+ "Tout le trajet": "Ruta completa",
+ "crée une salle, partage son code ou invite un contact. Quand l’autre joueur trouve le monument, tu es prévenu et tu continues à chercher. Il peut alors suivre tes déplacements sur la carte ou dans Street View. Les points se cumulent sur toutes les manches.": "crea una sala y comparte el código o invita a un contacto. Cuando el otro jugador encuentre el monumento, recibirás un aviso y podrás seguir buscando. Podrá seguirte en el mapa o en Street View. Los puntos se acumulan en todas las rondas.",
  "Aucun monument pour ces filtres.": "Ningún monumento coincide con estos filtros.",
  "Photographie ton premier monument pour commencer ta collection.": "Fotografía tu primer monumento para empezar tu colección.",
  "Le cercle doré de ton plan : le témoin est quelque part dedans.": "El testigo está en el círculo dorado de tu mapa.",

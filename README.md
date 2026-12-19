@@ -18,7 +18,9 @@ un monument est tiré au sort, tu lis un petit bout de son histoire et un indice
 - En duel classique, le premier indice est visible dès le départ. Les deux joueurs reçoivent ensuite les indices à 2, 4, 6, 8 et 10 minutes. « Indice maintenant » donne le même indice aux deux joueurs.
 - En chasse aux indices, les missions 1 à 3 sont simples, les missions 4 et 5 moyennes et la sixième difficile. Tu peux les enchaîner. Seul « Changer de mission » déclenche un délai de 60 secondes avant une nouvelle validation, un nouvel achat ou un autre changement. Tu peux toujours photographier le monument.
 - Les cartes affichent uniquement les noms de villes et de rues en plus des repères du jeu.
-- En duel, le premier joueur qui réussit attend pendant que l’autre reçoit une alerte et continue. La carte et les trajets apparaissent quand les deux joueurs ont terminé. Une actualisation permet de revenir dans la partie.
+- En duel, quand ta photo est validée en premier, ton score est enregistré et ton adversaire reçoit une alerte. Il continue à chercher pendant que tu peux suivre sa progression.
+- **Carte** montre sa position dans le jeu, sa direction et son trajet depuis le départ. **Street View** reproduit son panorama, son orientation et son zoom. **Ma photo** te permet de revoir ton cliché.
+- Le suivi commence après la première photo validée et s’arrête à la fin de la manche. Seuls le trajet et les paramètres de la vue du jeu sont transmis pour ce suivi. Tu peux reprendre la partie après une actualisation.
 - Une manche chronométrée dure 15 minutes. En illimité, chacun peut continuer aussi longtemps que nécessaire.
 
 ## Points
@@ -36,7 +38,7 @@ En duel, le plus grand total sur les 1, 3 ou 5 manches l’emporte. Deux scores 
 
 ## Fichiers
 
-- `index.html`, `style.css`, `game.js` : l'interface et le jeu
+- `index.html`, `style.css`, `game.js`, `spectator.js` : l'interface et le jeu
 - `core.js` : règles sans DOM (géométrie de la photo, indices, manches)
 - `data.js` : les monuments (coordonnées, histoire et indices en français et en anglais)
 - `net.js` : réseau du duel (WebSocket, PeerJS et BroadcastChannel pour les tests locaux)
