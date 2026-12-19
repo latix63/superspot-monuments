@@ -1199,3 +1199,43 @@ button.mon-detail-thumb:focus-visible { outline:2px solid var(--gold); outline-o
 #dex-grid .recent-thumb.loaded svg{visibility:hidden}
 #dex-search,#dex-sort{min-width:0;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:9px}
 @media(max-width:720px){.pass-stats{grid-template-columns:repeat(3,minmax(0,1fr))}.mon-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* v84 — tableau de bord ordinateur, sans déplacer les commandes en jeu */
+#scr-home .home-dashboard{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(290px,1fr);gap:14px;align-items:start;max-width:1280px;margin:14px auto 0}
+#scr-home .home-play,#scr-home .home-sidebar{min-width:0;width:100%;margin:0}
+#scr-home .home-intro{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:stretch;overflow:hidden;border:1px solid var(--line);border-radius:14px;background:#17181d;min-height:110px;margin-bottom:12px}
+#scr-home .home-intro .m-pitch{margin:0;padding:16px;text-align:left;text-wrap:pretty;font-size:.95rem;align-self:center;line-height:1.55}
+#scr-home .home-intro-art{background:linear-gradient(90deg,#17181d15,transparent),url("img/home-monuments-bg.webp") center 48% / cover no-repeat;min-height:110px}
+#scr-home .home-play .mode-layout{margin:0;gap:12px}
+#scr-home .home-play .mode-layout .m-card{padding:14px;gap:9px}
+#scr-home .home-play .mode-layout .m-card h2{min-height:30px;font-size:1.45rem}
+#scr-home .home-play .mode-layout .m-card p{max-width:none;padding-right:48px;min-height:64px;font-size:.84rem;text-align:left}
+#scr-home .home-play .mode-layout .m-card::before{background-size:70px auto,auto;opacity:.38}
+#scr-home .home-play .mode-tile{min-height:64px;font-size:.95rem}
+#scr-home .home-play .mode-main{min-height:46px}
+#scr-home .home-play .mode-config{min-width:0;gap:8px}
+#scr-home .home-play .mode-config select,#scr-home .home-play .m-join input{min-width:0;width:100%;font-size:.86rem}
+#scr-home .home-play .m-join{min-width:0;gap:6px}
+#scr-home .home-play .m-join button{padding-inline:9px}
+#scr-home .home-play .mon-rules{margin:12px 0 0;padding:12px 15px}
+#scr-home .home-play #home-error:empty{display:none}
+#scr-home .home-sidebar>.passport{margin:0;padding:15px;animation:none}
+#scr-home .home-sidebar .passport h2{font-size:1.35rem;gap:8px}
+#scr-home .home-sidebar #passport-open{font-size:.76rem;padding:6px 9px}
+#scr-home .home-sidebar .pass-stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+#scr-home .home-sidebar .pass-stats>div{padding:8px;min-height:57px}
+#scr-home .home-sidebar .pass-stats small{font-size:.72rem}
+#scr-home .home-sidebar .pass-stats b{font-size:1.25rem}
+#scr-home .home-sidebar .pass-level{padding:10px;border:1px solid #ffc43d30;border-radius:9px;background:#101114;margin:10px 0}
+#scr-home .pass-shortcuts{display:grid;gap:7px;margin:12px 0}
+#scr-home .pass-shortcuts button{display:flex;align-items:center;gap:6px;text-align:left;justify-content:space-between;font-size:.8rem;padding:9px;min-height:38px}
+#scr-home .pass-shortcuts b{margin-left:auto;color:var(--gold);font-size:.74rem;white-space:nowrap}
+#scr-home .pass-recent{border-top:1px solid var(--line);padding-top:12px}
+#scr-home .pass-recent h2{font-size:1.08rem;margin:0 0 9px}
+#scr-home .pass-recent #all-dex{font-size:.72rem;padding:5px 8px}
+#scr-home .pass-recent #discoveries{grid-template-columns:1fr;gap:6px}
+#scr-home .pass-recent #discoveries .dex-item{min-height:48px}
+@media(min-width:1051px){#scr-home .m-top,#scr-home .m-main{width:min(1280px,100% - 40px)}#scr-home .m-top{padding:0 15px;gap:12px;min-height:84px}#scr-home .m-logo img{width:min(205px,100%);height:92px;object-fit:contain}#scr-home .m-tools{gap:7px}#scr-home .m-name{width:125px}}
+@media(min-width:1051px) and (max-width:1250px){#scr-home .home-play .mode-config:not(.mode-join-config){grid-template-columns:1fr}#scr-home .home-play .mode-layout .m-card p{padding-right:0}#scr-home .home-play .mode-layout .m-card::before{opacity:.15}}
+@media(max-width:1050px){#scr-home .home-dashboard{grid-template-columns:1fr;max-width:780px}#scr-home .home-sidebar .pass-stats{grid-template-columns:repeat(3,minmax(0,1fr))}#scr-home .pass-recent #discoveries{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:720px){#scr-home .home-intro{grid-template-columns:1fr}#scr-home .home-intro-art{display:none}#scr-home .home-play .mode-layout .m-card p{min-height:0}#scr-home .home-play .mode-layout .m-card{grid-row:auto}#scr-home .pass-recent #discoveries{grid-template-columns:1fr}}
