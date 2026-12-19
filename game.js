@@ -291,13 +291,20 @@ function loadRecentPhotos(root=$('#discoveries')) {
     if(cached)show(cached);else collectionPhoto(m).then(show);
   }
 }
+function homeDiscoveriesLimit(){return matchMedia('(min-width:1051px)').matches?5:matchMedia('(min-width:721px)').matches?4:3;}
+function renderHomeDiscoveries(found,best){
+  best=best||store.get(BEST_KEY)||{};
+  found=found||Object.keys(best).reverse().map(byId).filter(m=>m&&best[m.id]);
+  $('#discoveries').innerHTML=found.slice(0,homeDiscoveriesLimit()).map(m=>recentDiscoveryCard(m,best)).join('')||
+    `<p>${esc(tr('Photographie ton premier monument pour commencer ta collection.'))}</p>`;
+  loadRecentPhotos();
+}
+for(const query of ['(min-width:1051px)','(min-width:721px)'])matchMedia(query).addEventListener('change',()=>renderHomeDiscoveries());
 function renderDex() {
   const best = store.get(BEST_KEY) || {};
   // Les records sont insérés à la première découverte. Améliorer un temps ne change pas cet ordre.
   const found = Object.keys(best).reverse().map(byId).filter(m => m && best[m.id]);
-  $('#discoveries').innerHTML = found.slice(0, 3).map(m => recentDiscoveryCard(m, best)).join('') ||
-    `<p>${esc(tr('Photographie ton premier monument pour commencer ta collection.'))}</p>`;
-  loadRecentPhotos();
+  renderHomeDiscoveries(found,best);
   $('#dex-count').textContent = $('#dex-total').textContent = `${found.length}/${MONUMENTS.length}`;
   $('#dex-progress').max = MONUMENTS.length;
   $('#dex-progress').value = found.length;
