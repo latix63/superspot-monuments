@@ -295,7 +295,7 @@ function renderDex() {
   const best = store.get(BEST_KEY) || {};
   // Les records sont insérés à la première découverte. Améliorer un temps ne change pas cet ordre.
   const found = Object.keys(best).reverse().map(byId).filter(m => m && best[m.id]);
-  $('#discoveries').innerHTML = found.slice(0, 6).map(m => recentDiscoveryCard(m, best)).join('') ||
+  $('#discoveries').innerHTML = found.slice(0, 3).map(m => recentDiscoveryCard(m, best)).join('') ||
     `<p>${esc(tr('Photographie ton premier monument pour commencer ta collection.'))}</p>`;
   loadRecentPhotos();
   $('#dex-count').textContent = $('#dex-total').textContent = `${found.length}/${MONUMENTS.length}`;
