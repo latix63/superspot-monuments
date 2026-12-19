@@ -1136,7 +1136,7 @@ const MISSIONS=[
 {"k":"escaliers","name":"un escalier extérieur public","street":1,"what":"a public outdoor staircase visible from the street, not the target monument","level":3}
 ];
 // Ordre des indices de la chasse : les textes d'abord, les aides précises (distance, boussole, zone) à la fin
-const HUNT_SEQ=[0,1,3,2,4,5];
+const HUNT_SEQ=[0,1,2,3,4,5];
 const OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
 function huntFound(){S.huntFound=S.huntFound||[];return S.huntFound;}
 const huntMissions=()=>S.localHuntClues||[];
@@ -1148,11 +1148,13 @@ const unlimitedTime=()=>S.duel?!!S.duel.cfg.unlimited:!!S.solo?.unlimited;
 const huntPoints=()=>Math.max(0,2000-(S.asked||0)*HUNT_COST);
 const huntRewards=()=>missionsDone().length?missionsDone().length+(S.asked||0):0;
 const huntWait=()=>Math.max(0,HUNT_COOLDOWN-(elapsed()-(S.huntLastHint||0)));
+// First mission can reward immediately; subsequent rewards and every replacement enforce a full minute.
+const huntMissionWait=()=>missionsDone().length>0||S.huntLastHint>0?huntWait():0;
 const canBuyHunt=()=>missionsDone().length>0&&huntWait()===0&&huntPoints()>=HUNT_COST&&hintCount()<MON.HINTS.length;
 const classicSoloHints=()=>S.mode==='solo'&&!!S.solo&&!S.solo.hunt&&!S.solo.investigation&&!S.solo.testId;
-// Six rewards: photo, two descriptive clues, distance, direction, zone.
+// Six rewards: photo, two descriptive clues, direction, zone, distance.
 const SOLO_HINT_AT=[60,120,240,360,480,600];
-const SOLO_HINT_SEQ=[0,1,2,4,5];
+const SOLO_HINT_SEQ=[0,1,3,4,5];
 function soloHintUnlocked(ms,asked){return Math.min(6,Math.max(SOLO_HINT_AT.filter(t=>ms>=t*1000).length,Number(asked)||0));}
 function soloHintNext(ms,asked){const n=soloHintUnlocked(ms,asked);return n===6?null:Math.max(0,SOLO_HINT_AT[n]*1000-ms);}
 // Duel chasse sur grand écran : la manche et l'adversaire passent au-dessus de « Quitter »,
@@ -1185,8 +1187,8 @@ function renderHuntControls(){
  $('#hunt-points').textContent=huntPoints().toLocaleString('fr-FR')+' pts';
  const wait=huntWait(),btn=$('#btn-hint');
  btn.disabled=!canBuyHunt();
- $('#hunt-cooldown-text').textContent=!missionsDone().length?'Valide une mission pour débloquer les indices':wait?'⌛ '+MON.fmtClock(wait+999):'Indice disponible';
- $('#hunt-cooldown-fill').style.width=(missionsDone().length?100*(1-wait/HUNT_COOLDOWN):0)+'%';
+ $('#hunt-cooldown-text').textContent=huntMissionWait()>0?'⌛ '+MON.fmtClock(huntMissionWait()+999)+' · prochain indice':!missionsDone().length?'Valide une mission pour débloquer les indices':'Indice disponible';
+ $('#hunt-cooldown-fill').style.width=(missionsDone().length||S.huntLastHint>0?100*(1-wait/HUNT_COOLDOWN):0)+'%';
 }
 const huntPhotoOn=()=>classicSoloHints()?!!S.startAt&&soloHintUnlocked(hintEl(),S.asked)>=1:!huntActive()||missionsDone().length>=1;
 // Nombre d'indices visibles : le premier est donné au départ, puis une récompense = l'indice suivant
@@ -1352,7 +1354,7 @@ function renderMission(){
  $('#hunt-mission-text').innerHTML=m?`📸 <b>Mission ${done+1}/${total}</b> : photographie <b>${esc(m.name)}</b>.`+((m.car||m.street)?' Observe les rues autour de toi. Si cet objectif est introuvable, change de mission.':m.c.z?' Il y en a dans le <b>grand cercle doré</b> de ta carte.':' Cherche dans les rues autour de toi.')+(done+(S.asked||0)?'':' Réussis-la pour gagner la photo du monument.'):(done<total?'Recherche d’une mission accessible autour de toi…':`📸 Missions réussies : ${done}/${total}`);
  $('#hunt-mission-skip').hidden=!m||!!S.missionBusy||!!S.huntSearch;
 }
-function skipMission(){const m=currentMission();if(!m||S.missionBusy||S.huntSearch)return;S.huntSkippedKinds ||= new Map();if(!S.huntSkippedKinds.has(m.j))S.huntSkippedKinds.set(m.j,new Set());S.huntSkippedKinds.get(m.j).add(m.c.k);S.huntLastSkippedKind=m.c.k;S.localHuntClues[m.j]=null;S.huntPopupKey='';renderMission();updateHuntMap();saveAll();ensureHuntMission();sfx('page');}
+function skipMission(){const m=currentMission();if(!m||S.missionBusy||S.huntSearch)return;S.huntLastHint=Math.max(1,elapsed());renderHuntControls();S.huntSkippedKinds ||= new Map();if(!S.huntSkippedKinds.has(m.j))S.huntSkippedKinds.set(m.j,new Set());S.huntSkippedKinds.get(m.j).add(m.c.k);S.huntLastSkippedKind=m.c.k;S.localHuntClues[m.j]=null;S.huntPopupKey='';renderMission();updateHuntMap();saveAll();ensureHuntMission();sfx('page');}
 function updateHunt(){ensureHuntMission();updateHuntMap();}
 // Un seul grand cercle : celui de la mission en cours, décalé pour ne pas donner l'adresse exacte
 function updateHuntMap(){
@@ -1433,6 +1435,7 @@ async function askGemini(img,m,signal){
 async function tryMission(shot,image=null){
  const m=currentMission();
  if(!m||S.missionBusy)return false;
+ if(huntMissionWait()>0){toast('Prochain indice dans '+MON.fmtClock(huntMissionWait()+999)+' : attends avant de valider la mission.',2400);return true;}
  S.missionBusy=true;renderMission();
  toast('📸 Gemini regarde ta photo…',20000);
  const round=S.huntRoundToken;
@@ -1443,7 +1446,8 @@ async function tryMission(shot,image=null){
   if(S.over||S.huntRoundToken!==round||currentMission()?.j!==m.j)return true;
   $('#toast').classList.remove('on');
   if(ok.ok){
-   huntFound().push(100+m.j);S.huntLastHint=elapsed();sfx('found');
+   if(huntMissionWait()>0){toast('Attends la fin du délai avant de valider la mission.');return true;}
+   huntFound().push(100+m.j);S.huntLastHint=Math.max(1,elapsed());sfx('found');
    const what=rewardText();
    $('#hunt-pop-title').textContent='Mission réussie : '+m.name+' !';
    $('#hunt-pop-text').textContent=(ok.seen?'Gemini a vu : '+ok.seen+'. ':'')+(what?'Tu gagnes '+what+'.':'Tous les indices sont déjà débloqués.');
@@ -1925,7 +1929,7 @@ function tickRound() {
   if (huntActive()) {
     updateHunt();
     const left = MON.HINTS.length - n, total = huntMissions().length;
-    $('#hint-next').textContent = left <= 0 ? tr('Tous les indices sont débloqués.') : `📸 ${missionsDone().length}/${total} missions réussies · une mission réussie = un indice`;
+    $('#hint-next').textContent = left <= 0 ? tr('Tous les indices sont débloqués.') : `📸 ${missionsDone().length}/${total} missions réussies · une mission réussie = un indice${huntMissionWait()>0?' · attente '+MON.fmtClock(huntMissionWait()+999):''}`;
     $('#btn-hint').hidden = left <= 0;
     if (!unlimitedTime()&&el >= MON.ROUND_MS) roundTimeout();
     return;
@@ -2024,7 +2028,7 @@ function updateCompass() {
 function askHint() {
   if (!S.startAt) return;
   const el = hintEl();
-  if (huntActive()) { if (!canBuyHunt()) return; S.asked = (S.asked || 0) + 1; S.huntLastHint=elapsed(); }
+  if (huntActive()) { if (!canBuyHunt()) return; S.asked = (S.asked || 0) + 1; S.huntLastHint=Math.max(1,elapsed()); }
   else if(classicSoloHints()){
     const n=soloHintUnlocked(el,S.asked);if(n>=6)return;S.asked=n+1;
   } else {
