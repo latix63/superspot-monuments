@@ -1239,3 +1239,21 @@ button.mon-detail-thumb:focus-visible { outline:2px solid var(--gold); outline-o
 @media(min-width:1051px) and (max-width:1250px){#scr-home .home-play .mode-config:not(.mode-join-config){grid-template-columns:1fr}#scr-home .home-play .mode-layout .m-card p{padding-right:0}#scr-home .home-play .mode-layout .m-card::before{opacity:.15}}
 @media(max-width:1050px){#scr-home .home-dashboard{grid-template-columns:1fr;max-width:780px}#scr-home .home-sidebar .pass-stats{grid-template-columns:repeat(3,minmax(0,1fr))}#scr-home .pass-recent #discoveries{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:720px){#scr-home .home-intro{grid-template-columns:1fr}#scr-home .home-intro-art{display:none}#scr-home .home-play .mode-layout .m-card p{min-height:0}#scr-home .home-play .mode-layout .m-card{grid-row:auto}#scr-home .pass-recent #discoveries{grid-template-columns:1fr}}
+
+/* v85 — accueil : équilibre visuel et respiration */
+#scr-home .home-intro{grid-template-columns:minmax(0,46fr) minmax(0,54fr);min-height:180px}
+#scr-home .home-intro .m-pitch{padding:22px;line-height:1.75;font-size:1rem;text-wrap:pretty;hyphens:none;overflow-wrap:normal;word-break:normal}
+#scr-home .home-intro-art{min-height:180px;background-position:center center}
+#scr-home .home-play .mode-layout .m-card{padding:17px;gap:12px}
+#scr-home .home-play .mode-layout .m-card p{line-height:1.55;min-height:64px}
+#scr-home .home-play .mode-tile{min-height:70px}
+#scr-home .home-sidebar .pass-level{grid-template-columns:58px minmax(0,1fr);gap:10px;padding:8px;margin:9px 0}
+#scr-home .home-sidebar .pass-rank{padding:5px}
+#scr-home .home-sidebar .pass-stats>div{min-height:50px;padding:7px 8px}
+#scr-home .home-sidebar .pass-shortcuts{margin:10px 0;gap:6px}
+#scr-home .home-sidebar .pass-shortcuts button{min-height:36px;padding:7px 9px}
+#scr-home .pass-recent{padding-top:10px}
+#scr-home .pass-recent #discoveries .dex-item{min-height:44px;padding:5px 7px;gap:6px}
+#scr-home .pass-recent #discoveries .recent-thumb{width:48px;height:36px;flex-basis:48px}
+@media(min-width:1251px){#scr-home .home-intro{min-height:190px}#scr-home .home-play .mode-layout .m-card{padding:18px}}
+@media(max-width:720px){#scr-home .home-intro{grid-template-columns:1fr;min-height:0}#scr-home .home-intro .m-pitch{padding:16px;line-height:1.6;font-size:.95rem}#scr-home .home-play .mode-layout .m-card{padding:16px;gap:10px}#scr-home .home-play .mode-layout .m-card p{min-height:0}#scr-home .pass-recent #discoveries .recent-thumb{width:48px;height:36px;flex:0 0 48px}}
