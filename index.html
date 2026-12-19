@@ -8,7 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="style.css?v=82">
+  <link rel="preload" as="image" href="img/home-monuments-bg.webp">
+  <link rel="stylesheet" href="style.css?v=83">
 </head>
 <body data-screen="scr-home">
 
@@ -24,7 +25,7 @@
     <div class="m-tools">
       <input id="m-name" class="m-name" type="text" maxlength="16" placeholder="TON PSEUDO" autocomplete="off" aria-label="Ton pseudo">
       <div class="lang-pick" translate="no">
-        <button class="m-btn lang-btn" id="btn-lang" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Language"><img id="lang-flag" src="" alt="" width="22" height="16"><b id="lang-code">FR</b></button>
+        <button class="m-btn lang-btn" id="btn-lang" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Language"><img id="lang-flag" src="img/flags/fr.svg" alt="" width="22" height="16"><b id="lang-code">FR</b></button>
         <div class="lang-menu" id="lang-menu" hidden></div>
       </div>
       <button id="btn-chat" class="m-btn" type="button" aria-haspopup="dialog">Messagerie <span class="chat-unread" hidden></span></button>
@@ -68,6 +69,8 @@
     </div>
 
     <div class="home-extras">
+<section class="m-dex passport" aria-labelledby="passport-title"><h2 id="passport-title">Ton passeport <button class="m-btn" id="passport-open" type="button">Voir ma progression</button></h2><div class="pass-level"><div class="pass-rank"><small>NIV</small><strong id="pass-level">1</strong></div><div><b id="pass-title">Touriste</b><progress id="pass-xp" value="0" max="500"></progress><small id="pass-xp-text">0 XP</small></div></div><div id="pass-stats" class="pass-stats"><div><small>Monuments</small><b>0</b></div><div><small>Pays</small><b>0</b></div><div><small>Villes</small><b>0</b></div><div><small>Victoires</small><b>0</b></div></div></section>
+<details class="m-dex mon-rules"><summary>Règles du jeu</summary><ul><li>Déplace-toi dans Street View en cliquant sur la route. Utilise la molette ou le pincement pour zoomer, puis le déclencheur pour photographier.</li><li><b>Solo :</b> retrouve le monument à partir de son histoire et des indices. Choisis la difficulté et le temps chronométré ou illimité.</li><li><b>Chasse aux indices :</b> accomplis des missions photo pour débloquer progressivement les indices du monument.</li><li><b>Enquête :</b> consulte le carnet, étudie les preuves et identifie le lieu avant de le photographier.</li><li><b>Duel :</b> crée une salle, partage son code ou invite un contact. Retrouvez le même monument ; le premier à réussir remporte la manche.</li><li><b>MonuDex :</b> tes découvertes et meilleurs temps sont enregistrés. Complète les collections, relève les missions et développe ton passeport. Les lieux en test ne sont pas encore des défis officiels.</li></ul></details>
       
       <p class="m-error" id="home-error"></p>
 
@@ -98,7 +101,7 @@
     <h2 id="dex-title">MonuDex <b id="dex-total"></b></h2>
     <button class="m-btn" id="close-dex" type="button" aria-label="Fermer" autofocus>×</button>
     <progress id="dex-progress" max="1" value="0" aria-label="Monuments photographiés"></progress>
-    <div id="dex-rarity-counts" aria-label="Progression par rareté"></div><p class="dex-pending-note">34 lieux officiels · 50 nouveaux lieux à tester</p><div class="dex-filters">
+    <div id="dex-rarity-counts" aria-label="Progression par rareté"></div><p class="dex-pending-note" id="dex-catalog-progress"></p><nav class="mon-tabs" aria-label="Progression"><button class="m-btn" data-mon-tab="monuments" aria-pressed="true">Monuments</button><button class="m-btn" data-mon-tab="trophies" aria-pressed="false">Trophées</button><button class="m-btn" data-mon-tab="missions" aria-pressed="false">Missions</button><button class="m-btn" data-mon-tab="collections" aria-pressed="false">Collections</button></nav><div class="dex-filters"><input id="dex-search" type="search" placeholder="Rechercher un monument découvert…" aria-label="Rechercher"><select id="dex-sort" aria-label="Tri"><option value="country">Pays</option><option value="name">Nom</option><option value="time">Meilleur temps</option><option value="rarity">Rareté</option></select>
       <select id="dex-status" aria-label="Statut">
         <option value="all">Tous les monuments</option>
         <option value="favorites" translate="no">Mes favoris</option>
@@ -108,7 +111,7 @@
       <select id="dex-rarity" aria-label="Rareté"><option value="">Toutes les raretés</option></select><select id="dex-country" aria-label="Pays"><option value="">Tous les pays</option></select>
     </div>
   </header>
-  <div id="dex-grid" translate="no" tabindex="0"></div>
+  <div id="dex-grid" translate="no" tabindex="0"></div><div id="mon-progress-pane" hidden></div>
 </dialog>
 
 <dialog id="monument-detail" aria-labelledby="monument-detail-title">
@@ -306,7 +309,7 @@
 <script src="data.js?v=11" defer></script>
 <script src="net.js?v=9" defer></script>
 <script src="cases.js?v=38" defer></script>
-<script src="game.js?v=82" defer></script>
+<script src="game.js?v=83" defer></script>
 <script src="sync.js?v=10" defer></script>
 <script src="chat.js?v=4" defer></script>
 <div id="case-news" class="case-news" role="dialog" aria-label="Une du journal" hidden></div>

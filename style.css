@@ -1169,3 +1169,33 @@ button.mon-detail-thumb:focus-visible { outline:2px solid var(--gold); outline-o
 .dex-item.dex-pending-hidden .dex-blur{flex:1;min-width:0}
 /* v81 — descriptions des modes justifiées, césure automatique pour éviter les grands espaces */
 #scr-home .mode-layout .m-card p{text-align:justify;text-align-last:left;hyphens:auto;-webkit-hyphens:auto;word-spacing:-.02em}
+
+/* v83 — harmonisation, passeport et MonuDex */
+#scr-home .mode-layout .m-card p,.mon-rules li,#mon-wiki-intro{text-align:justify;text-align-last:left;hyphens:none;-webkit-hyphens:none;overflow-wrap:normal;word-break:normal}
+#scr-home.active .mode-layout .m-card,#scr-home.active .home-extras>.m-dex{animation:none}
+#scr-home .m-tools img{flex:none}
+.mon-rules summary{cursor:pointer;font-weight:700;color:var(--gold)}
+.mon-rules li{margin:8px 0;line-height:1.55}
+.passport{border-top:2px solid var(--gold)!important}
+.passport h2{justify-content:space-between;flex-wrap:wrap}
+.pass-level{display:grid;grid-template-columns:66px minmax(0,1fr);gap:14px;align-items:center;margin:14px 0}
+.pass-rank{border:1px solid var(--gold);border-radius:8px;text-align:center;padding:8px;color:var(--gold)}
+.pass-rank small,.pass-rank strong{display:block}.pass-rank strong{font:800 2rem var(--display)}
+.pass-level progress,.pass-row progress{display:block;width:100%;height:9px;accent-color:var(--gold);margin:7px 0}
+.pass-level small,.pass-stats small,.pass-row small,.pass-note{color:var(--muted);font-size:.8rem}
+.pass-stats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.pass-stats>div{border:1px solid var(--line);border-radius:8px;padding:10px;background:#101114}
+.pass-stats b,.pass-stats small{display:block}.pass-stats b{font:800 1.5rem var(--display);margin-top:5px}
+.mon-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;width:100%}
+.mon-tabs button{min-width:0;padding:8px 5px;font-size:.85rem}
+.mon-tabs button[aria-pressed=true]{border-color:var(--gold);color:var(--gold);background:#ffc43d16}
+#mon-progress-pane{padding:16px;overflow:auto;min-height:0}
+#mon-progress-pane[hidden],#dex-grid[hidden],.dex-filters[hidden],#dex-rarity-counts[hidden]{display:none!important}
+.pass-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:8px}
+.pass-row small{display:block;margin-top:3px}.pass-row strong{color:var(--gold)}.pass-row progress{grid-column:1/-1}
+#dex-grid .dex-item.got{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-content:start;gap:8px;min-height:170px}
+#dex-grid .recent-thumb{position:relative;grid-column:1/-1;aspect-ratio:16/9;display:grid;place-items:center;background:#101114;border-radius:6px;overflow:hidden;margin-bottom:8px;color:var(--gold)}
+#dex-grid .recent-thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#dex-grid .recent-thumb.loaded svg{visibility:hidden}
+#dex-search,#dex-sort{min-width:0;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:9px}
+@media(max-width:720px){.pass-stats{grid-template-columns:repeat(3,minmax(0,1fr))}.mon-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
