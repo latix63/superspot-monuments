@@ -18,7 +18,7 @@
     "gros-horloge": "Gros Horloge",
     "tour-saint-jacques": "Saint-Jacques Tower",
     "maison-carree": "Maison Carrée",
-    "la-rochelle-towers": "fr:Tour Saint-Nicolas (La Rochelle)",
+    "la-rochelle-towers": "fr:Tour Saint-Nicolas",
     "manneken-pis": "Manneken Pis",
     "magere-brug": "Magere Brug",
     "holstentor": "Holstentor",
@@ -47,7 +47,7 @@
     "obelisco-ba": "Obelisco de Buenos Aires",
     "angel-independencia": "Angel of Independence",
     "dubai-frame": "Dubai Frame",
-    "selaron-steps": "Selarón Steps"
+    "selaron-steps": "Escadaria Selarón"
   };
   const MONUMENTS = [
     M('pont-valentre', 'fr', 44.44500, 1.43167, 500, 140, 40, 'Pont Valentré', 'Valentré Bridge', 'Cahors', 'Cahors',

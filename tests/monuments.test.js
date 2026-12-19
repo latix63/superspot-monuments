@@ -3,7 +3,11 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const MON = require('../core.js');
-const MONUMENTS = require('../data.js');
+const all = require('../data.js');
+// Les fiches du lot de test ne reçoivent leurs coordonnées qu'au chargement en jeu.
+const MONUMENTS = all.filter(m => !m.pending);
+assert.equal(new Set(all.map(m => m.id)).size, all.length);
+for (const m of all.filter(m => m.pending)) assert.ok(m.lotId && m.name.fr && m.wiki);
 
 // ---- géométrie ----
 const paris = { lat: 48.8566, lng: 2.3522 }, london = { lat: 51.5074, lng: -0.1278 };
@@ -62,9 +66,17 @@ for (const m of MONUMENTS) for (const diff of ['easy', 'normal', 'hard']) {
 assert.equal(MON.roundWinner(null, null), null);
 assert.equal(MON.roundWinner({ ms: 5 }, null), 'host');
 assert.equal(MON.roundWinner(null, { ms: 5 }), 'guest');
-assert.equal(MON.roundWinner({ ms: 9 }, { ms: 5 }), 'guest', 'messages croisés : le plus rapide gagne chez les deux');
-assert.equal(MON.roundWinner({ ms: 5 }, { ms: 5 }), 'host');
-assert.deepEqual(MON.scores([{ host: { ms: 1 } }, { guest: { ms: 2 } }, { host: { ms: 3 }, guest: { ms: 1 } }, {}]), { host: 1, guest: 2 });
+assert.equal(MON.roundWinner({ ms: 9000 }, { ms: 5000 }), 'guest', 'le plus rapide à pénalités égales');
+assert.equal(MON.roundWinner({ ms: 5000 }, { ms: 5000 }), null, 'aucun avantage pour l’hôte');
+assert.equal(MON.roundPoints(null), 0);
+assert.equal(MON.roundPoints({ ms: 600000 }), 2500);
+assert.equal(MON.roundPoints({ ms: 900000 }), 2000);
+assert.equal(MON.roundPoints({ ms: 555000, penaltyMs: 45000, bought: 1 }), 2250);
+assert.ok(MON.roundPoints({ ms: 1200000 }) < 2000, 'score décroissant en temps illimité');
+assert.equal(MON.roundWinner({ ms: 5000, bought: 1 }, { ms: 10000 }), 'guest');
+assert.deepEqual(MON.scores([{ host: { ms: 0 } }, { guest: { ms: 600000 } },
+  { host: { ms: 600000, bought: 1 }, guest: { ms: 0 } }, {}]), { host: 7250, guest: 7500 });
+assert.deepEqual([0,1,2,3,4,5].map(MON.missionLevel), [1,1,1,2,2,3]);
 const draw = MON.drawMonuments(MONUMENTS, 5, ['scott-monument'], rnd);
 assert.equal(new Set(draw).size, 5);
 assert.ok(!draw.includes('scott-monument'), 'évite les monuments joués récemment');
@@ -101,7 +113,11 @@ for (const re of [/\btr\('((?:[^'\\]|\\.)*)'\)/g, /\btoast\('((?:[^'\\]|\\.)*)'/
   for (const m of game.matchAll(re)) for (const s of m.slice(1)) if (s && /\p{L}/u.test(s) && !/^[a-z -]+$/.test(s)) used.add(s.replace(/\\'/g, "'"));
 }
 assert.ok(used.size > 40, `textes trouvés dans game.js : ${used.size}`);
-for (const s of used) assert.ok(s in dicts.en, `traduction manquante : « ${s} »`);
+for (const s of used) {
+  // La recherche trouve aussi les rotations CSS.
+  if (/^-?\d+deg$/.test(s)) continue;
+  assert.ok(s.trim() in dicts.en, `traduction manquante : « ${s} »`);
+}
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 for (const s of ['Jouer en solo', 'Créer une salle', 'Lancer la partie', 'Monuments photographiés']) {
   assert.ok(html.includes(s) && s in dicts.en, s);

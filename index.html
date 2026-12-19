@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
   <link rel="preload" as="image" href="img/home-monuments-bg.webp">
-  <link rel="stylesheet" href="style.css?v=87">
+  <link rel="stylesheet" href="style.css?v=89">
 </head>
 <body data-screen="scr-home">
 
@@ -59,7 +59,7 @@
 
       <section class="m-card mode-duel">
         <h2><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 3 4 1 11 11-3 3L4 7zM14 19l5-5m-2 3 4 4M14 8l4-4 3-1-1 4-4 4M9 15l-3 3m-1-4 5 5m-3-2-4 4"/></svg>Duel en direct</h2>
-        <p>Même monument, même point de départ : le premier qui le photographie gagne la manche. Les indices arrivent chez vous deux en même temps.</p>
+        <p>Même monument, même départ. Chacun termine sa manche. Le meilleur total de points gagne le duel.</p>
         <div class="mode-config mode-join-config"><label class="join-label" for="room-code">Code de la salle</label>
         <div class="m-join">
           <input id="room-code" type="text" maxlength="5" placeholder="CODE" autocomplete="off" aria-label="Code de la salle">
@@ -68,7 +68,7 @@
         </div><button class="m-btn primary big mode-main" id="btn-create" type="button"><span>Créer une salle</span><svg class="mode-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg></button><div class="mode-alternatives"><button class="m-btn big hunt-entry mode-tile" id="btn-hunt-duel" type="button"><svg class="mode-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5M8 10h4"/></svg><span>Duel chasse aux indices</span></button><button class="m-btn big case-entry mode-tile" id="btn-case-duel" type="button"><svg class="mode-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5C8 2 4 3 3 4v15c3-1 6-1 9 2 3-3 6-3 9-2V4c-3-1-6-2-9 1zm0 0v16M6 8h3m6 0h3"/></svg><span>Duel d’enquête</span></button></div>
       </section>
     </div>
-        <details class="m-dex mon-rules"><summary>Règles du jeu</summary><ul><li>Déplace-toi dans Street View en cliquant sur la route. Utilise la molette ou le pincement pour zoomer, puis le déclencheur pour photographier.</li><li><b>Solo :</b> retrouve le monument à partir de son histoire et des indices. Choisis la difficulté et le temps chronométré ou illimité.</li><li><b>Chasse aux indices :</b> accomplis des missions photo pour débloquer progressivement les indices du monument. Attends 60 secondes entre deux récompenses ou après un changement de mission. La distance à vol d’oiseau est le dernier indice.</li><li><b>Enquête :</b> consulte le carnet, étudie les preuves et identifie le lieu avant de le photographier.</li><li><b>Duel :</b> crée une salle, partage son code ou invite un contact. Retrouvez le même monument ; le premier à réussir remporte la manche.</li><li><b>MonuDex :</b> tes découvertes et meilleurs temps sont enregistrés. Complète les collections, relève les missions et développe ton passeport. Les lieux en test ne sont pas encore des défis officiels.</li></ul></details>
+        <details class="m-dex mon-rules"><summary>Règles du jeu</summary><ul><li>Déplace-toi dans Street View en cliquant sur la route. Utilise la molette ou le pincement pour zoomer, puis le déclencheur pour photographier.</li><li><b>Solo :</b> retrouve le monument à partir de son histoire et des indices. Choisis la difficulté et le temps chronométré ou illimité.</li><li><b>Chasse aux indices :</b> enchaîne trois missions simples, deux moyennes et une difficile. Seul le bouton « Changer de mission » impose 60 secondes d’attente avant de valider une mission ou d’acheter un indice. La distance à vol d’oiseau est le dernier indice.</li><li><b>Enquête :</b> consulte le carnet, étudie les preuves et identifie le lieu avant de le photographier.</li><li><b>Duel :</b> crée une salle, partage son code ou invite un contact. Quand l’autre joueur trouve le monument, tu es prévenu et tu continues à chercher. Les points se cumulent sur toutes les manches.</li><li><b>Points</b> — Tu pars avec 5 000 points. Il en reste 2 500 après 10 min et 2 000 après 15 min, avant les achats d’indices (−250 chacun). Le score diminue aussi en temps illimité. Sans photo validée, tu marques zéro.</li><li><b>MonuDex :</b> tes découvertes et meilleurs temps sont enregistrés. Complète les collections, relève les missions et développe ton passeport. Les lieux en test ne sont pas encore des défis officiels.</li></ul></details>
       </div>
       <aside class="home-extras home-sidebar" aria-label="Progression du joueur"><section class="m-dex passport" aria-labelledby="passport-title"><h2 id="passport-title">Ton passeport <button class="m-btn" id="passport-open" type="button">Voir ma progression</button></h2><div class="pass-level"><div class="pass-rank"><small>NIV</small><strong id="pass-level">1</strong></div><div><b id="pass-title">Touriste</b><progress id="pass-xp" value="0" max="500"></progress><small id="pass-xp-text">0 XP</small></div></div><div id="pass-stats" class="pass-stats"><div><small>Monuments</small><b>0</b></div><div><small>Pays</small><b>0</b></div><div><small>Villes</small><b>0</b></div><div><small>Victoires</small><b>0</b></div></div><div class="pass-shortcuts"><button class="m-btn" id="pass-missions" type="button"><span>Missions</span><b id="pass-mission-count">—</b><span aria-hidden="true">›</span></button><button class="m-btn" id="pass-trophies" type="button"><span>Trophées</span><b id="pass-trophy-count">—</b><span aria-hidden="true">›</span></button></div><div class="pass-recent"><section class="pass-discoveries">
         <h2>Dernières découvertes <button class="m-btn" id="all-dex" type="button" aria-haspopup="dialog">Tout voir →</button></h2>
@@ -80,7 +80,7 @@
 
 <dialog id="case-dialog" aria-labelledby="case-title">
 <header class="case-head"><div><small>BUREAU DES ENQUÊTES · CONFIDENTIEL</small><h2 id="case-title">Dossier n°001</h2><p id="case-progress"></p></div><span class="case-head-tools"><button class="m-btn" id="case-sound" type="button" aria-pressed="true" title="Couper le son">🔊</button><button class="m-btn" id="case-close" type="button" aria-label="Retour à Street View">×</button></span></header>
-<div id="case-chapter-card" class="case-chapter-card" aria-hidden="true"></div><div id="case-board" class="case-board"><div id="case-chapter" class="case-chapter"></div><div id="case-steps" class="case-steps"><span>Pays</span><span>Ville</span><span>Identité</span><span>Photo</span></div><p id="case-opp" hidden></p>
+<div id="case-chapter-card" class="case-chapter-card" aria-hidden="true"></div><div id="case-board" class="case-board"><div id="case-chapter" class="case-chapter"></div><div id="case-steps" class="case-steps"><span>Pays</span><span>Ville</span><span>Identité</span><span>Photo</span></div><p id="case-opp" role="status" hidden></p>
 <div class="case-book" id="case-book"><div id="case-stamp" class="case-stamp" aria-hidden="true"></div><div class="case-cover" aria-hidden="true"><div class="cover-border"><span>ARCHIVES PRIVÉES</span><strong>Le carnet<br>de l’inspecteur</strong><i>✦</i><small>DOSSIER 001</small></div></div><div class="case-leaf case-left"><div class="case-page-kicker">CARNET D'ENQUÊTE · 001</div><div id="case-scene-wrap" class="case-scene-wrap"><div id="case-scene" class="case-scene" data-page="0"></div><div id="case-lens" class="case-lens" hidden><div class="case-scene lens-inner"></div></div></div><div id="case-illustrations" data-page="0"><svg viewBox="0 0 360 245" role="img" aria-label="Illustrations originales du carnet : bureau, correspondance, appareil photographique et plan"><defs><linearGradient id="inkfade" x2="0" y2="1"><stop stop-color="#6b4b2d"/><stop offset="1" stop-color="#2b2118"/></linearGradient><pattern id="engrave" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6L6 0" stroke="#6b4b2d" opacity=".14"/></pattern></defs><g class="case-art art-0" fill="none" stroke="#654b30" stroke-width="2.2"><path d="M24 205H336M46 205V222M314 205V222"/><path d="M56 185L93 129 136 185ZM98 129V74Q98 46 132 46H155"/><path d="M145 48Q182 13 219 48L229 81H135Z" fill="#b28b4d"/><path d="M146 84L114 178M219 84L260 178" stroke-dasharray="4 7" opacity=".5"/><path d="M161 175L251 158 298 181 210 198Z" fill="#e1cda2"/><path d="M210 198V185L251 158M174 176L216 182M183 170L226 176"/><circle cx="277" cy="111" r="31"/><circle cx="277" cy="111" r="24" fill="url(#engrave)"/><path d="M298 133L329 164" stroke-width="9"/><path d="M26 27H65M45 8V47"/></g><g class="case-art art-1" stroke="#654b30" stroke-width="2" fill="none"><rect x="34" y="34" width="292" height="174" rx="3" fill="#d2b88a"/><path d="M178 44V198M46 158H165M46 171H165M46 184H132"/><rect x="257" y="45" width="54" height="56" fill="url(#engrave)"/><path d="M264 94L304 52M266 52L304 94"/><path d="M194 130H304M194 148H304M194 166H304"/><path d="M47 140V110L61 110V85L73 85V117L90 117V60L102 60V117L121 117V97L137 97V140" fill="#8f7756"/><path d="M52 56L158 56M52 67L77 67"/></g><g class="case-art art-2" stroke="#654b30" stroke-width="3" fill="none"><rect x="58" y="78" width="244" height="123" rx="12" fill="#594630"/><rect x="74" y="63" width="53" height="22" rx="3" fill="#927654"/><path d="M133 78L149 49H207L222 78" fill="#927654"/><circle cx="180" cy="139" r="52" fill="#b3996e"/><circle cx="180" cy="139" r="40" fill="#352c23"/><circle cx="180" cy="139" r="25" fill="#776c56"/><path d="M166 122L185 114 196 132" stroke="#dbc8a1" stroke-width="5"/><rect x="247" y="91" width="35" height="24" fill="#d5c19d"/></g><g class="case-art art-3" stroke="#654b30" stroke-width="2" fill="none"><path d="M30 30H330V215H30ZM30 65H330M30 100H330M30 135H330M30 170H330M75 30V215M120 30V215M165 30V215M210 30V215M255 30V215M300 30V215" opacity=".23"/><path d="M75 192L241 45 293 192Z" fill="url(#engrave)" stroke-width="3"/><path d="M75 204H293M75 198V210M293 198V210M56 192L222 45M51 187L61 197M217 40L227 50"/><circle cx="241" cy="45" r="6" fill="#654b30"/></g></svg></div><figure id="case-archive-frame" hidden><img id="case-archive-image" alt="Photographie d’époque" referrerpolicy="no-referrer"><figcaption id="case-archive-caption"></figcaption><a id="case-archive-source" target="_blank" rel="noopener noreferrer">Source de l’archive</a></figure><div class="case-ink-caption">Pièces à conviction · illustrations de jeu</div><div class="case-page-controls"><button type="button" id="case-prev" aria-label="Page précédente">‹</button><span id="case-page-number">Page 1 / 4</span><button type="button" id="case-next" aria-label="Page suivante">›</button></div><nav id="case-files" aria-label="Signets"><button type="button" data-proof="0">01</button><button type="button" data-proof="1">02</button><button type="button" data-proof="2">03</button><button type="button" data-proof="3">04</button></nav></div><div class="case-leaf case-right"><section class="case-paper" id="case-paper"><small>PIÈCE À CONVICTION · RECONSTITUTION LUDIQUE</small><h3 id="case-proof-title">Sélectionne une preuve</h3><p id="case-proof-text"></p><button id="case-decode" class="m-btn" type="button" aria-pressed="false" hidden>🔍 Prendre la loupe</button><p id="case-loupe-tip" class="case-loupe-tip"></p><p id="case-decoded"></p><div id="case-witness" hidden><div class="witness-profile"><svg viewBox="0 0 80 96" width="72" height="86" aria-label="Silhouette du photographe" role="img"><rect width="80" height="96" fill="#22201b"/><path d="M8 96Q8 62 30 59L30 49Q17 39 22 22Q40 5 58 22Q63 39 50 49L50 59Q72 62 72 96" fill="#a69b83"/><path d="M11 27H69L61 21L56 9H28L20 21Z" fill="#141411"/><path d="M31 64L40 83L49 64" stroke="#1b1915" stroke-width="5" fill="none"/></svg><div><strong>Le photographe</strong><small>Personnage fictif</small><p id="case-witness-text"></p></div></div><button id="case-question" type="button" class="m-btn">Interroger</button></div><img id="case-photo" alt="Photographie remise par le témoin" referrerpolicy="no-referrer" hidden><small id="case-photo-credit" hidden></small></section>
 <section id="case-city-map" hidden aria-label="Carte du pays"><small>CARTE DU PAYS</small><div id="case-country-map"></div></section>
 <div id="case-form"><p id="case-answer-label" class="case-answer-label">Dans quel pays chercher ?</p><div id="case-choices" class="case-choices"></div><p id="case-lock" class="case-lock" role="status"></p></div>
@@ -208,6 +208,7 @@
     </button>
   </div>
   <div class="flash" id="flash"></div>
+  <div id="duel-alert" role="status" hidden></div>
   <div class="toast" id="toast"></div>
 
   <div class="intro" id="intro" hidden>
@@ -223,6 +224,18 @@
       <p class="intro-wait" id="intro-wait"></p>
       <button class="intro-quit" id="btn-intro-quit" type="button">Quitter la partie</button>
     </div>
+  </div>
+</section>
+
+<!-- Le joueur qui termine attend ici, sans ouvrir la manche suivante. -->
+<section id="scr-wait" class="screen">
+  <div class="m-panel">
+    <span class="intro-tag" id="wait-round"></span>
+    <h2 id="wait-title"></h2>
+    <div class="res-score"><b id="wait-score"></b></div>
+    <p class="m-status" id="wait-status" role="status"></p>
+    <div class="res-photos" id="wait-photo"></div>
+    <button class="m-btn ghost" id="btn-wait-quit" type="button">Quitter le duel</button>
   </div>
 </section>
 
@@ -300,12 +313,12 @@
 </dialog>
 <div class="loading" id="loading" hidden><div class="spinner"></div><p id="loading-text">Chargement…</p></div>
 
-<script src="i18n.js?v=7"></script>
-<script src="core.js?v=8" defer></script>
-<script src="data.js?v=11" defer></script>
+<script src="i18n.js?v=89"></script>
+<script src="core.js?v=89" defer></script>
+<script src="data.js?v=89" defer></script>
 <script src="net.js?v=9" defer></script>
 <script src="cases.js?v=38" defer></script>
-<script src="game.js?v=88" defer></script>
+<script src="game.js?v=89" defer></script>
 <script src="sync.js?v=10" defer></script>
 <script src="chat.js?v=4" defer></script>
 <div id="case-news" class="case-news" role="dialog" aria-label="Une du journal" hidden></div>
