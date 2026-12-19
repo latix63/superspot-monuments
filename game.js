@@ -240,23 +240,43 @@ function openMonumentDetail(m) {
   });
 }
 
+
+const PASS_KEY='superspot.mon.passport.v1';
+let monTab='monuments', warmRunning=false;
+const warmedMonuments=new Set();
+function passRead(){const p=store.get(PASS_KEY);return p&&typeof p==='object'&&!Array.isArray(p)?p:{};}
+function periodKeys(){const date=new Date(),day=date.toLocaleDateString('sv-SE');const monday=new Date(date);monday.setDate(date.getDate()-((date.getDay()+6)%7));return {day,week:monday.toLocaleDateString('sv-SE')};}
+function passRecord(m,mode){if(!m||m.pending||S.solo?.testId&&mode==='solo')return;const p=passRead(),keys=periodKeys();for(const k of ['day','week']){if(p[k]?.key!==keys[k])p[k]={key:keys[k],ids:[],hunt:[],duel:[]};for(const field of ['ids',...(mode==='hunt'?['hunt']:mode==='duel'?['duel']:[])])p[k][field]=[...new Set([...(p[k][field]||[]),m.id])];}store.set(PASS_KEY,p);}
+function passDuel(d,won){if(!d?.id||!d.startAt?.[1])return;const p=passRead();p.duels=p.duels||{};const key=d.code+'-'+d.startAt[1];p.duels[key]=!!won;store.set(PASS_KEY,p);}
+function monFound(){const best=store.get(BEST_KEY)||{};return officialPool().filter(m=>Number(best[m.id])>0);}
+function monGroups(){const pool=officialPool();const type=m=>(m.facts||[]).find(f=>f.fr?.[0]==='Type')?.fr?.[1]||'';const groups=[['France historique',m=>m.cc==='fr'],['Ponts du monde',m=>/pont/i.test(type(m))],['Tours et horloges',m=>/tour|horloge|clocher/i.test(type(m))],['Statues et sculptures',m=>/statue|sculpture/i.test(type(m))],['Architecture moderne',m=>/moderne|contemporain|gratte-ciel/i.test(type(m))||['dancing-house','cloud-gate','dubai-frame','hundertwasserhaus','flatiron'].includes(m.id)],['Patrimoine UNESCO',m=>(m.facts||[]).some(f=>f.fr?.[0]==='Patrimoine'&&/UNESCO/.test(f.fr?.[1]||''))]];return groups.map(([name,filter])=>({name,ids:pool.filter(filter).map(m=>m.id)})).filter(x=>x.ids.length);}
+function passData(){const found=monFound(),ids=new Set(found.map(m=>m.id)),countries=new Set(found.map(m=>m.cc)),cities=new Set(found.map(m=>m.cc+':'+mText(m,'city'))),p=passRead(),duels=Object.values(p.duels||{}),wins=duels.filter(Boolean).length,groups=monGroups(),complete=groups.filter(g=>g.ids.every(id=>ids.has(id))).length;const xp=found.reduce((n,m)=>n+100+25*rarityIndex(m),0)+countries.size*50+complete*150+wins*100;const level=1+Math.floor(xp/500);const titles=['Touriste','Voyageur','Explorateur','Explorateur confirmé','Historien','Archéologue','Grand explorateur','Légende du patrimoine'];return {found,ids,countries,cities,p,duels,wins,groups,complete,xp,level,title:titles[Math.min(titles.length-1,Math.floor((level-1)/3))]};}
+function passCell(label,value){return '<div><small>'+esc(label)+'</small><b>'+esc(value)+'</b></div>';}
+function passRow(name,n,total,detail=''){return '<article class="pass-row"><div><b>'+esc(name)+'</b><small>'+esc(detail)+'</small></div><strong>'+n+'/'+total+'</strong><progress max="'+total+'" value="'+Math.min(n,total)+'"></progress></article>';}
+function renderPassport(){const a=passData(),best=store.get(BEST_KEY)||{};$('#pass-level').textContent=a.level;$('#pass-title').textContent=a.title;$('#pass-xp').value=a.xp%500;$('#pass-xp-text').textContent=a.xp.toLocaleString('fr-FR')+' XP · '+(500-a.xp%500)+' XP avant le niveau suivant';const times=a.found.map(m=>best[m.id]);$('#pass-stats').innerHTML=passCell('Monuments',a.found.length+'/'+officialPool().length)+passCell('Pays',a.countries.size)+passCell('Villes',a.cities.size)+passCell('Victoires',a.wins+'/'+a.duels.length)+passCell('Meilleur temps',times.length?MON.fmtClock(Math.min(...times)):'—')+passCell('Collections',a.complete+'/'+a.groups.length);if(monTab!=='monuments'&&$('#monudex').open)renderPassPane();}
+function renderPassPane(){const a=passData(),pane=$('#mon-progress-pane'),keys=periodKeys();if(monTab==='collections')pane.innerHTML=a.groups.map(g=>passRow(g.name,g.ids.filter(id=>a.ids.has(id)).length,g.ids.length,'Monuments officiels photographiés')).join('');else if(monTab==='trophies'){const t=[['Premier pas',a.found.length,1],['Explorateur',a.found.length,10],['Collectionneur',a.found.length,25],['Globe-trotteur',a.countries.size,5],['Citoyen du monde',a.countries.size,10],['Première victoire',a.wins,1],['Champion',a.wins,5],['Collection complète',a.complete,1]];pane.innerHTML=t.map(([name,n,total])=>passRow(name,Math.min(n,total),total,n>=total?'Trophée obtenu':'À débloquer')).join('');}else if(monTab==='missions'){pane.innerHTML=['day','week'].map(k=>{const b=a.p[k]?.key===keys[k]?a.p[k]:{};return '<h3>'+(k==='day'?'Aujourd’hui':'Cette semaine')+'</h3>'+passRow('Photographier des monuments différents',(b.ids||[]).length,k==='day'?2:5)+passRow('Chasse aux indices',(b.hunt||[]).length,k==='day'?1:3)+passRow('Photographier en duel',(b.duel||[]).length,k==='day'?1:3);}).join('')+'<p class="pass-note">Missions locales, renouvelées chaque jour ou semaine. Les essais du lot ne comptent pas.</p>';}}
+function setMonTab(tab){monTab=tab;for(const b of document.querySelectorAll('[data-mon-tab]'))b.setAttribute('aria-pressed',String(b.dataset.monTab===tab));const show=tab==='monuments';$('#dex-grid').hidden=!show;$('.dex-filters').hidden=!show;$('#dex-rarity-counts').hidden=!show;$('#mon-progress-pane').hidden=show;if(show)renderCollection();else renderPassPane();}
+async function warmMonPhotos(){if(warmRunning||document.hidden||document.body.dataset.screen!=='scr-home'||navigator.connection?.saveData)return;const batch=monFound().filter(m=>!warmedMonuments.has(m.id)).slice(0,4);if(!batch.length)return;warmRunning=true;try{await Promise.allSettled(batch.map(m=>{warmedMonuments.add(m.id);return collectionPhoto(m);}));}finally{warmRunning=false;setTimeout(warmMonPhotos,800);}}
+
 function renderCollection() {
   const best = store.get(BEST_KEY) || {};
   const status = $('#dex-status').value, country = $('#dex-country').value, rarity = $('#dex-rarity').value;
   const favorites = dexFavorites();
-  const items = MONUMENTS.filter(m => (!country || country === m.cc) && (!rarity || rarity === m.rarity) &&
+  const search=$('#dex-search').value.trim().toLocaleLowerCase();
+  const items = MONUMENTS.filter(m => (!country || country === m.cc) && (!rarity || rarity === m.rarity) && (!search || (!!best[m.id] && (mText(m,'name')+' '+mText(m,'city')).toLocaleLowerCase().includes(search))) &&
     (status === 'all' || (status === 'pending' ? !!m.pending : status === 'favorites' ? !!best[m.id] && favorites.has(m.id) : !!best[m.id] === (status === 'found'))));
-  items.sort((a,b) => Number(!!best[b.id]) - Number(!!best[a.id]) ||
-    countryName(a.cc).localeCompare(countryName(b.cc), window.LOC || 'fr'));
-  $('#dex-grid').innerHTML = items.map(m => dexCard(m, best)).join('') ||
+  const sort=$('#dex-sort').value;
+  items.sort((a,b) => Number(!!best[b.id])-Number(!!best[a.id]) || (sort==='name'&&best[a.id]&&best[b.id]?mText(a,'name').localeCompare(mText(b,'name')):sort==='time'?(best[a.id]||Infinity)-(best[b.id]||Infinity):sort==='rarity'?rarityIndex(b)-rarityIndex(a):countryName(a.cc).localeCompare(countryName(b.cc),window.LOC||'fr')));
+  $('#dex-grid').innerHTML = items.map(m => best[m.id]&&!m.pending?recentDiscoveryCard(m,best):dexCard(m,best)).join('') ||
     `<p>${esc(tr('Aucun monument pour ces filtres.'))}</p>`;
+  loadRecentPhotos($('#dex-grid'));
 }
 
 function recentDiscoveryCard(m,best) {
   return dexCard(m,best).replace(/(aria-haspopup="dialog">)/,'$1<span class="recent-thumb" aria-hidden="true"><svg viewBox="0 0 32 32" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 13L16 5l12 8H4ZM7 15v10m6-10v10m6-10v10m6-10v10M4 27h24"/></svg><img class="recent-photo" alt="" hidden decoding="async" referrerpolicy="no-referrer"></span>');
 }
-function loadRecentPhotos() {
-  for(const card of $('#discoveries').querySelectorAll('button[data-monument]')){
+function loadRecentPhotos(root=$('#discoveries')) {
+  for(const card of root.querySelectorAll('button[data-monument]')){
     const m=byId(card.dataset.monument),img=card.querySelector('.recent-photo');
     if(!m||!img)continue;
     const show=src=>{
@@ -286,7 +306,9 @@ function renderDex() {
     const count=entries.filter(m=>best[m.id]).length;
     return `<button type="button" class="rarity-chip rarity-${i}" data-rarity="${esc(r)}">${esc(LNG==='fr'?r:RARITIES_EN[i])} <b>${count}/${entries.length}</b></button>`;
   }).join('');
-  if ($('#monudex').open) renderCollection();
+  $('#dex-catalog-progress').textContent=officialPool().length+' lieux officiels · '+MONUMENTS.filter(m=>m.pending).length+' en test · objectif 500';
+  renderPassport(); if ($('#monudex').open&&monTab==='monuments') renderCollection();
+  setTimeout(warmMonPhotos,1200);
 }
 
 function initCollection() {
@@ -314,13 +336,18 @@ function initCollection() {
     $('#dex-grid').scrollTop = 0;
   }
   for(const [i,r] of RARITIES.entries()) $('#dex-rarity').add(new Option(LNG==='fr'?r:RARITIES_EN[i],r));
-  $('#dex-status').onchange = $('#dex-country').onchange = $('#dex-rarity').onchange = refresh;
+  $('#dex-status').onchange = $('#dex-country').onchange = $('#dex-rarity').onchange = $('#dex-sort').onchange = refresh;
+  $('#dex-search').oninput=refresh;
+  for(const b of document.querySelectorAll('[data-mon-tab]'))b.onclick=()=>setMonTab(b.dataset.monTab);
+  $('#passport-open').onclick=()=>{if(!dialog.open)dialog.showModal();setMonTab('collections');};
   $('#dex-rarity-counts').onclick = e=>{const b=e.target.closest('[data-rarity]');if(b){const s=$('#dex-rarity');s.value=s.value===b.dataset.rarity?'':b.dataset.rarity;refresh();}};
   $('#open-dex').onclick = $('#all-dex').onclick = () => {
     $('#dex-country').value = '';
     $('#dex-rarity').value = '';
     $('#dex-status').value = 'all';
+    $('#dex-search').value='';
     dialog.showModal();
+    setMonTab('monuments');
     refresh();
   };
   $('#close-dex').onclick = () => dialog.close();
@@ -1575,6 +1602,7 @@ function goHome() {
   renderDex();
   renderResume();
   show('scr-home');
+  setTimeout(warmMonPhotos,1000);
 }
 
 // ---------------------------------------------------------------------
@@ -2176,6 +2204,7 @@ function soloEnd(found) {
   if (found) {
     const pts = huntActive()?huntPoints():classicSoloHints()?classicSoloPoints():MON.soloPoints(unlimitedTime()?0:(caseMs ?? found.ms), S.req);
     const best = saveBest(m, found.ms, found.shot);
+    if(!S.solo?.testId)passRecord(m,S.solo?.hunt?'hunt':'solo');
     $('#res-title').textContent = `${mText(m, 'name')} — ${tr('photographié !')}`;
     $('#res-sub').textContent = `${tr('Temps')} ${MON.fmtClock(found.ms)}${best ? ` · ${tr('nouveau record !')}` : ''}`;
     $('#res-score').innerHTML = `<b>${pts.toLocaleString(window.LOC || 'fr-FR')}</b> ${esc(tr('points'))}${S.req ? ` <small>(${esc(tr('indices demandés :'))} ${S.req})</small>` : ''}`;
@@ -2554,7 +2583,7 @@ function renderDuelResult() {
     $('#res-title').textContent = `${oppName} ${tr('gagne la manche')}`;
     $('#res-sub').textContent = `${mText(m, 'name')} ${tr('photographié en')} ${MON.fmtClock((w === 'host' ? host : guest).ms)}.`;
   }
-  if (mine) saveBest(m, mine.ms, mine.shot);
+  if (mine) {saveBest(m, mine.ms, mine.shot);passRecord(m,'duel');}
   $('#res-photos').innerHTML = photoHtml(mine, S.name) + photoHtml(theirs, oppName);
   caseReport(mine);
   if (huntActive()) { const b = $('#res-case'); b.hidden = false; b.innerHTML = huntResultLine(); }
@@ -2574,7 +2603,7 @@ function renderDuelResult() {
   $('#btn-next').disabled = !!d.launching;
   $('#btn-next').textContent = tr(last ? 'Terminer' : 'Manche suivante');
   $('#res-status').textContent = last ? '' : host1 ? '' : `${tr('En attente que')} ${oppName} ${tr('lance la manche suivante…')}`;
-  if (last) store.del(DUEL_KEY);
+  if (last) {passDuel(d,sc.my>sc.opp);store.del(DUEL_KEY);}
 }
 function renderOpp() {
   const d = S.duel;
