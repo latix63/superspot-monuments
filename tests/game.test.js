@@ -9,7 +9,7 @@ function game() {
   const elements = new Map(), storage = new Map();
   const ui = selector => {
     if (!elements.has(selector)) elements.set(selector, {
-      hidden: true, style: {}, classList: { add() {}, remove() {}, toggle() {} },
+      hidden: true, style: {}, setAttribute() {}, classList: { add() {}, remove() {}, toggle() {} },
     });
     return elements.get(selector);
   };
@@ -24,6 +24,7 @@ function game() {
     setTimeout() {}, clearTimeout() {}, clearInterval() {},
   });
   const run = script => vm.runInContext(script, context);
+  run(fs.readFileSync(path.join(__dirname, '..', 'spectator.js'), 'utf8'));
   const source = fs.readFileSync(path.join(__dirname, '..', 'game.js'), 'utf8');
   run(source.split('\ninitHome();')[0]);
   run(`
@@ -165,4 +166,104 @@ test('Photos du Troll et de Cloud Gate sans miniature API, nouvel essai après �
   assert.match(await run("wikiPhoto(byId('cloud-gate'))"),/Cloud_Gate/);
   assert.equal(run("byId('la-rochelle-towers').wiki"),'fr:Tour Saint-Nicolas');
   assert.equal(run("byId('selaron-steps').wiki"),'Escadaria Selarón');
+});
+
+test('Le partage commence à la réussite adverse et cesse à la fin de la manche', () => {
+  const {run, advance}=duel();
+  run(`
+    const sent=[];
+    d.net.send=m=>{ if(m.live) sent.push(m); };
+    viewNow=()=>({p:'rue',h:23,t:4,z:1.6});
+    recordPath();
+    sendLiveView(d,true);
+  `);
+  assert.equal(run('sent.length'),0);
+  run("onDuelMsg({t:'found',r:1,found:{ms:5000,shot}})");
+  assert.equal(run('sent.length'),1);
+  assert.equal(run('sent[0].live.token'),run('d.token'));
+  assert.equal(run('sent[0].p.length'),1);
+  run('sendLiveView(d,false)');
+  assert.equal(run('sent[1].p'),undefined,'on ne renvoie pas le trajet à chaque rotation');
+  run('S.path.push([47.65,-122.35]);sendLiveView(d,false)');
+  assert.equal(run('sent[2].p.length'),2);
+  assert.equal(run('sent[2].live.seq'),3);
+  advance(21000);
+  run('sendLiveView(d,true)');
+  assert.equal(run('sent.length'),3,'plus de partage si le spectateur est déconnecté');
+  run('d.opp.seen=Date.now();duelFound({ms:30000,shot});sendLiveView(d,true)');
+  assert.equal(run('sent.length'),3);
+});
+
+test('Seules les vues récentes de la manche et de la connexion en cours sont affichées', () => {
+  const {run}=duel();
+  run(`
+    d.opp.token='source';
+    const frames=[];
+    spectator.update=(v,path)=>frames.push({v,path});
+    const deliver=(seq,r=1,extra={})=>onDuelMsg({t:'path',r,
+      live:{token:'source',seq,p:'rue',h:-10,t:7,z:2,...S.spawn,...extra},
+      p:[[47.64,-122.35],[NaN,0],[12,300],'invalide']});
+    deliver(1);
+  `);
+  assert.equal(run('frames.length'),0);
+  run(`
+    duelFound({ms:10000,shot});
+    deliver(2);deliver(1);deliver(2);deliver(3,2);
+    deliver(4,1,{z:NaN});deliver(5,1,{lat:0});
+    deliver(6,1,{token:'inconnu'});
+  `);
+  assert.equal(run('frames.length'),1);
+  assert.equal(run('frames[0].path.length'),1);
+  assert.equal(run('frames[0].v.heading'),350);
+  assert.equal(run('d.opp.path[1]'),undefined);
+  run(`
+    onDuelMsg({t:'st',r:1,hello:'reprise'});
+    deliver(7);deliver(1,1,{token:'reprise'});
+  `);
+  assert.equal(run('frames.length'),2);
+  run("onDuelMsg({t:'found',r:1,found:{ms:20000,shot}});deliver(2,1,{token:'reprise'})");
+  assert.equal(run('frames.length'),2);
+  assert.equal(run('screen()'),'scr-result');
+  assert.equal(run('d.found[1].ms'),10000);
+});
+
+test('Street View sélectionné avant la première position, coupure, reprise et fin du suivi', () => {
+  const {run,ui,advance}=duel();
+  run(`
+    let camera;
+    const google={maps:{
+      event:{trigger(){}},
+      StreetViewPanorama:class {
+        constructor(){ camera=this; this.loads=0; }
+        addListener(){}
+        setVisible(on){this.visible=on;}
+        setPano(p){this.id=p;this.loads++;}
+        setPov(p){this.pov=p;}
+        setZoom(z){this.zoom=z;}
+      }
+    }};
+    const view={pano:'rue',pos:S.spawn,heading:15,pitch:-5,zoom:2.2};
+    duelFound({ms:10000,shot});
+  `);
+  ui('#watch-pano-btn').onclick();
+  assert.equal(run('camera'),undefined);
+  run('spectator.update(view)');
+  assert.equal(run('camera.visible'),true);
+  assert.equal(run('camera.pov.pitch'),-5);
+  assert.equal(run('camera.zoom'),2.2);
+  advance(9000);
+  run('settleDuel()');
+  assert.equal(ui('#watch-signal').textContent,'Signal interrompu');
+  run('spectator.update({...view,heading:90})');
+  assert.equal(run('camera.loads'),1);
+  assert.equal(run('camera.pov.heading'),90);
+  assert.equal(ui('#watch-signal').textContent,'En direct');
+  ui('#watch-photo-btn').onclick();
+  assert.equal(ui('#wait-photo').hidden,false);
+  assert.equal(run('camera.visible'),false);
+  ui('#watch-pano-btn').onclick();
+  run("onDuelMsg({t:'st',r:1,timeout:{1:true}})");
+  assert.equal(run('camera.visible'),false);
+  assert.equal(ui('#watch-controls').hidden,true);
+  assert.equal(run('screen()'),'scr-result');
 });

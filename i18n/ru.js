@@ -1,5 +1,17 @@
 // SUPERSPOT MONUMENTS et choix du jeu — traduction ru (clé = texte français)
 I18N_SET({
+ "Carte": "Карта",
+ "Ma photo": "Моё фото",
+ "Mode spectateur": "Режим зрителя",
+ "En direct": "В эфире",
+ "Signal interrompu": "Сигнал потерян",
+ "Connexion…": "Подключение…",
+ "En attente de la position…": "Ожидание координат…",
+ "Carte indisponible.": "Карта недоступна.",
+ "Street View indisponible. Essaie la carte.": "Street View недоступен. Попробуйте открыть карту.",
+ "Suivre le joueur": "Следить за игроком",
+ "Tout le trajet": "Весь маршрут",
+ "crée une salle, partage son code ou invite un contact. Quand l’autre joueur trouve le monument, tu es prévenu et tu continues à chercher. Il peut alors suivre tes déplacements sur la carte ou dans Street View. Les points se cumulent sur toutes les manches.": "создайте комнату и поделитесь кодом или пригласите друга. Когда соперник найдёт памятник, вы получите уведомление и продолжите поиски. Соперник сможет следить за вашими перемещениями на карте или в Street View. Очки за все раунды суммируются.",
  "Aucun monument pour ces filtres.": "По этим фильтрам ничего не найдено.",
  "Photographie ton premier monument pour commencer ta collection.": "Сфотографируй первый памятник, чтобы начать коллекцию.",
  "Le cercle doré de ton plan : le témoin est quelque part dedans.": "Свидетель находится в золотом круге на карте.",

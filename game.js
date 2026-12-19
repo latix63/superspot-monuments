@@ -1663,14 +1663,16 @@ function initPano() {
     panControl: false, enableCloseButton: false, linksControl: true, clickToGo: true, visible: true,
   });
   S.pano.addListener('zoom_changed', () => {
+    queueLiveView();
     const z = S.pano.getZoom();
     if (z < ZOOM_MIN || z > ZOOM_MAX) S.pano.setZoom(Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, z)));
   });
   S.pano.addListener('pov_changed', () => {
+    queueLiveView();
     if (S.povFrame) return;
     S.povFrame = requestAnimationFrame(() => { S.povFrame = 0; updateCompass(); updateCaseEncounter(); updateHunt(); });
   });
-  S.pano.addListener('position_changed', () => { updateMarker(); renderHints(); recordPath(); updateCaseEncounter(); updateHunt(); });
+  S.pano.addListener('position_changed', () => { updateMarker(); renderHints(); recordPath(); queueLiveView(); updateCaseEncounter(); updateHunt(); });
   initMinimap();
 }
 
@@ -2356,6 +2358,7 @@ function newDuel(role, code, id) {
     found: {}, asked: {}, timeout: {}, ready: {}, path: {},
     opp: { name: '', found: {}, timeout: {}, asked: {}, ready: {}, path: {}, seen: 0, left: false },
     confirmed:false, token:MonNet.randomId(), started:Date.now(), lastRelay:0,
+    viewSeq: 0, viewTimer: null,
     hb: 0, launching: false, waiting: false, finished: false, forfeit: false,
   };
 }
@@ -2443,11 +2446,62 @@ function sendState(imp) {
   if (!imp && !d.net.p2p && d.net.relayState!=='open' && Date.now() - (d.lastRelay || 0) < (d.round?9000:5000)) return;
   if (!d.net.p2p) d.lastRelay = Date.now();
   d.net.send(packState(), imp);
+  // Même à l'arrêt, réexpédier une vue complète pour les reprises et les pertes réseau.
+  sendLiveView(d, true);
+}
+
+// Seul le joueur encore en jeu partage sa vue, après la réussite de l'autre.
+// Le relais accepte déjà les messages de trajet. Les vues en direct sont
+// éphémères et ne remplacent jamais le trajet définitif du récapitulatif.
+function canShareView(d) {
+  return d && d === S.duel && d.net && d.opp.found[d.round] && !playerDone(d)
+    && !d.openingRound && !d.forfeit && !d.opp.left && Date.now() - d.opp.seen <= 20000
+    && S.startAt && !S.over && document.body.dataset.screen === 'scr-game';
+}
+function queueLiveView() {
+  const d = S.duel;
+  if (!canShareView(d) || d.viewTimer) return;
+  // Regrouper les événements de la caméra en six envois par seconde au plus.
+  d.viewTimer = setTimeout(() => sendLiveView(d, false), 170);
+}
+function sendLiveView(d, full) {
+  clearTimeout(d.viewTimer);
+  d.viewTimer = null;
+  if (!canShareView(d)) return;
+  const pos = livePanoPos(), view = viewNow();
+  if (!pos || !view || MON.distance(pos, S.m) > 30000) return;
+  const live = { ...view, ...pos, token: d.token, seq: ++d.viewSeq };
+  const msg = { t: 'path', r: d.round, live };
+  // Un changement de direction seul n'a pas besoin de renvoyer toute la ligne.
+  if (full || d.lastViewPoint !== S.path.at(-1)) {
+    msg.p = MON.simplifyPath(S.path, 120);
+    d.lastViewPoint = S.path.at(-1);
+  }
+  d.net.send(msg);
+}
+function receiveLiveView(d, m) {
+  const v = m.live;
+  if (!d.waiting || m.r !== d.round || !d.found[d.round] || duelResolved(d)
+      || document.body.dataset.screen !== 'scr-wait' || !d.opp.token || v.token !== d.opp.token) return;
+  if (!Number.isSafeInteger(v.seq) || v.seq < 1 || (v.token === d.lastViewToken && v.seq <= d.lastViewSeq)
+      || typeof v.p !== 'string' || !v.p || v.p.length > 256
+      || ![v.lat,v.lng,v.h,v.t,v.z].every(Number.isFinite)
+      || Math.abs(v.lat) > 90 || Math.abs(v.lng) > 180 || MON.distance(v, S.m) > 30000) return;
+  const path = Array.isArray(m.p) ? m.p.slice(0,120).filter(pt => Array.isArray(pt) && pt.length === 2
+    && pt.every(Number.isFinite) && Math.abs(pt[0]) <= 90 && Math.abs(pt[1]) <= 180) : null;
+  d.lastViewToken = v.token;
+  d.lastViewSeq = v.seq;
+  d.opp.seen = Date.now();
+  spectator.update({
+    pos: {lat:v.lat, lng:v.lng}, pano:v.p, heading:((v.h % 360) + 360) % 360,
+    pitch:Math.max(-90, Math.min(90, v.t)), zoom:Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, v.z))
+  }, path);
 }
 
 function onDuelMsg(m) {
   const d = S.duel;
   if (!d) return;
+  if (m.t === 'path' && m.live) { receiveLiveView(d, m); return; }
   if (m.t === 'bye') {
     d.opp.left = true;
     if (d.finished) return;
@@ -2515,6 +2569,7 @@ function mergeFound(r, f) {
     clearTimeout(S.duelAlertTimer);
     S.duelAlertTimer = setTimeout(() => { notice.hidden = true; }, 6000);
     saveDuel();
+    sendLiveView(d, true);
   } else if (document.body.dataset.screen === 'scr-result') renderDuelResult();
 }
 function mergeAsked(r, n) {
@@ -2602,6 +2657,9 @@ async function playDuelRound(r) {
   const d = S.duel;
   const x = d.rounds[r - 1];
   if (!x) return;
+  clearTimeout(d.viewTimer);
+  d.viewTimer = d.lastViewPoint = null;
+  spectator.stop();
   d.roundMode = x.mode||duelMode(d.cfg);
   d.cfg.mode=d.roundMode;d.cfg.hunt=d.roundMode==='hunt';d.cfg.investigation=d.roundMode==='investigation';
   d.round = r;
@@ -2663,6 +2721,7 @@ function endDuelRound() {
     saveBest(S.m, mine.ms, mine.shot);
     passRecord(S.m, 'duel');
   }
+  clearTimeout(d.viewTimer);
   d.waiting = true;
   sendState(true);
   saveDuel();
@@ -2681,13 +2740,16 @@ function settleDuel() {
       $('#wait-score').textContent = (mine ? MON.fmtClock(mine.ms)+' · ' : '') + fmtPoints(MON.roundPoints(mine));
       $('#wait-photo').innerHTML = mine ? photoHtml(mine, S.name) : '';
       show('scr-wait');
+      if (mine) spectator.start();
     }
+    if (mine) spectator.signal(away);
     const name = d.opp.name || tr('Ton adversaire');
     const status = name+' '+(away ? tr('déconnecté…') : tr('cherche…'))+' '+tr('Ton score est enregistré.');
     if ($('#wait-status').textContent !== status) $('#wait-status').textContent = status;
     return;
   }
   d.waiting = false;
+  spectator.stop();
   d.net.send({ t: 'path', r, p: MON.simplifyPath(S.path, 120) }, true);
   saveDuel();
   show('scr-result');
@@ -2789,6 +2851,8 @@ function leaveDuel(bye) {
   if (!d) { if (bye) goHome(); return; }
   if (d.net) { if (bye) d.net.send({ t: 'bye', finished: !!d.finished }, true); const n = d.net; setTimeout(() => n.close(), bye ? 1200 : 0); }
   clearInterval(d.hb);
+  clearTimeout(d.viewTimer);
+  spectator.stop();
   S.duel = null;
   if (bye) { store.del(DUEL_KEY); stopRound(); goHome(); }
 }
