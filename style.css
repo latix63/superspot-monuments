@@ -1257,3 +1257,15 @@ button.mon-detail-thumb:focus-visible { outline:2px solid var(--gold); outline-o
 #scr-home .pass-recent #discoveries .recent-thumb{width:48px;height:36px;flex-basis:48px}
 @media(min-width:1251px){#scr-home .home-intro{min-height:190px}#scr-home .home-play .mode-layout .m-card{padding:18px}}
 @media(max-width:720px){#scr-home .home-intro{grid-template-columns:1fr;min-height:0}#scr-home .home-intro .m-pitch{padding:16px;line-height:1.6;font-size:.95rem}#scr-home .home-play .mode-layout .m-card{padding:16px;gap:10px}#scr-home .home-play .mode-layout .m-card p{min-height:0}#scr-home .pass-recent #discoveries .recent-thumb{width:48px;height:36px;flex:0 0 48px}}
+
+/* v86 — bordures inférieures communes sur ordinateur */
+@media(min-width:1051px){
+ #scr-home .home-dashboard{align-items:stretch}
+ #scr-home .home-play{display:flex;flex-direction:column}
+ #scr-home .home-play .home-intro{flex:none}
+ #scr-home .home-play .mode-layout{flex:1}
+ #scr-home .home-play .mon-rules{flex:none;margin-top:12px}
+ #scr-home .home-sidebar{display:flex;flex-direction:column}
+ #scr-home .home-sidebar>.passport{flex:1;display:flex;flex-direction:column;box-sizing:border-box;min-width:0}
+ #scr-home .home-sidebar .pass-recent{flex:1}
+}
