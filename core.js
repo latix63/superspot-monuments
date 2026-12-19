@@ -75,11 +75,17 @@
     return Math.max(0, HINTS[n].at * 1000 - elapsedMs);
   }
 
-  // Points en solo : 5000 si trouvé tout de suite, la moitié vers 4 min, moins 250 par indice demandé
-  function soloPoints(ms, asked = 0) {
-    const base = 5000 * Math.exp(-Math.max(0, ms) / 520000); // moitié des points vers 6 min
-    return Math.max(0, Math.round(base - 250 * (asked | 0)));
+  // 5 000 au départ, 2 500 à 10 min, 2 000 à 15 min. La courbe continue en illimité.
+  // Seule une manche sans photo rapporte zéro. Les achats sont personnels.
+  const HINT_COST = 250;
+  function soloPoints(ms, bought = 0) {
+    const base = 5000 / (1 + Math.max(0, ms) / 600000);
+    return Math.max(1, Math.round(base) - HINT_COST * Math.max(0, bought | 0));
   }
+  function roundPoints(found) {
+    return found ? soloPoints(found.ms + (found.penaltyMs || 0), found.bought) : 0;
+  }
+  const missionLevel = j => j < 3 ? 1 : j < 5 ? 2 : 3;
 
   // Point de départ : assez loin pour que le monument ne soit pas dans la première image
   const DIFF = { easy: [0.5, 1.1], normal: [1, 2.2], hard: [2, 4] }; // km au-delà de la distance de photo
@@ -90,16 +96,16 @@
   }
   const spawnOk = (p, m) => distance(p, m) > m.r + 100;
 
-  // Qui gagne la manche ? found = { ms } ou null. Égalité parfaite : l'hôte.
   function roundWinner(host, guest) {
-    if (!host && !guest) return null;
-    if (host && !guest) return 'host';
-    if (guest && !host) return 'guest';
-    return guest.ms < host.ms ? 'guest' : 'host';
+    const diff = roundPoints(host) - roundPoints(guest);
+    return diff === 0 ? null : diff > 0 ? 'host' : 'guest';
   }
   function scores(rounds) {
     const s = { host: 0, guest: 0 };
-    for (const r of rounds) { const w = roundWinner(r.host, r.guest); if (w) s[w]++; }
+    for (const r of rounds) {
+      s.host += roundPoints(r.host);
+      s.guest += roundPoints(r.guest);
+    }
     return s;
   }
 
@@ -141,7 +147,7 @@
 
   const MON = {
     distance, bearing, destination, angleGap, zoomToFov, checkPhoto, HINTS, ROUND_MS, hintsUnlocked, nextHintIn,
-    soloPoints, simplifyPath, pathLength, spawnCandidate, spawnOk, roundWinner, scores, drawMonuments, zoneCircle, fmtDist, fmtClock, txt,
+    HINT_COST, soloPoints, roundPoints, missionLevel, simplifyPath, pathLength, spawnCandidate, spawnOk, roundWinner, scores, drawMonuments, zoneCircle, fmtDist, fmtClock, txt,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = MON;
   else root.MON = MON;
