@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
   <link rel="preload" as="image" href="img/home-monuments-bg.webp">
-  <link rel="stylesheet" href="style.css?v=103">
+  <link rel="stylesheet" href="style.css?v=104">
 </head>
 <body data-screen="scr-home">
 
@@ -68,7 +68,7 @@
         </div><button class="m-btn primary big mode-main" id="btn-create" type="button"><span>Créer une salle</span><svg class="mode-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg></button><div class="mode-alternatives"><button class="m-btn big hunt-entry mode-tile" id="btn-hunt-duel" type="button"><svg class="mode-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5M8 10h4"/></svg><span>Duel chasse aux indices</span></button><button class="m-btn big case-entry mode-tile" id="btn-case-duel" type="button"><svg class="mode-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5C8 2 4 3 3 4v15c3-1 6-1 9 2 3-3 6-3 9-2V4c-3-1-6-2-9 1zm0 0v16M6 8h3m6 0h3"/></svg><span>Duel d’enquête</span></button></div>
       </section>
     </div>
-        <details class="m-dex mon-rules"><summary>Règles du jeu</summary><ul><li>Déplace-toi dans Street View en cliquant sur la route. Utilise la molette ou le pincement pour zoomer, puis le déclencheur pour photographier.</li><li><b>Solo :</b> retrouve le monument à partir de son histoire et des indices. Choisis la difficulté et le temps chronométré ou illimité.</li><li><b>Chasse aux indices :</b> enchaîne trois missions simples, deux moyennes et une difficile. Seul le bouton « Changer de mission » impose 60 secondes d’attente avant de valider une mission ou d’acheter un indice. La distance à vol d’oiseau est le dernier indice.</li><li><b>Enquête :</b> consulte le carnet, étudie les preuves et identifie le lieu avant de le photographier.</li><li><b>Duel :</b> crée une salle, partage son code ou invite un contact. Quand l’autre joueur trouve le monument, tu es prévenu et tu continues à chercher. Il peut alors suivre tes déplacements sur la carte ou dans Street View. Les points se cumulent sur toutes les manches.</li><li><b>Points</b> — Tu pars avec 5 000 points. Il en reste 2 500 après 10 min et 2 000 après 15 min, avant les achats d’indices (−250 chacun). Le score diminue aussi en temps illimité. Sans photo validée, tu marques zéro.</li><li><b>MonuDex :</b> tes découvertes et meilleurs temps sont enregistrés. Complète les collections, relève les missions et développe ton passeport. Les lieux en test ne sont pas encore des défis officiels.</li></ul></details>
+        <details class="m-dex mon-rules"><summary>Règles du jeu</summary><ul><li>Déplace-toi dans Street View en cliquant sur la route. Utilise la molette ou le pincement pour zoomer, puis le déclencheur pour photographier.</li><li><b>Solo :</b> retrouve le monument à partir de son histoire et des indices. Choisis la difficulté et le temps chronométré ou illimité.</li><li><b>Chasse aux indices :</b> enchaîne deux missions simples, deux moyennes et deux difficiles. La zone apparaît au plus tôt à 5 min, la flèche à 7 min et la distance à 9 min. Les indices gagnés trop tôt restent réservés. Seul le bouton « Changer de mission » impose 60 secondes d’attente avant de valider une mission ou d’acheter un indice. La distance à vol d’oiseau est le dernier indice.</li><li><b>Enquête :</b> consulte le carnet, étudie les preuves et identifie le lieu avant de le photographier.</li><li><b>Duel :</b> crée une salle, partage son code ou invite un contact. Quand l’autre joueur trouve le monument, tu es prévenu et tu continues à chercher. Il peut alors suivre tes déplacements sur la carte ou dans Street View. Les points se cumulent sur toutes les manches.</li><li><b>Points</b> — Tu pars avec 5 000 points. Il en reste 2 500 après 10 min et 2 000 après 15 min, avant les achats d’indices (−250 chacun). Le score diminue aussi en temps illimité. Sans photo validée, tu marques zéro.</li><li><b>MonuDex :</b> tes découvertes et meilleurs temps sont enregistrés. Complète les collections, relève les missions et développe ton passeport. Les lieux en test ne sont pas encore des défis officiels.</li></ul></details>
       </div>
       <aside class="home-extras home-sidebar" aria-label="Progression du joueur"><section class="m-dex passport" aria-labelledby="passport-title"><h2 id="passport-title">Ton passeport <button class="m-btn" id="passport-open" type="button">Voir ma progression</button></h2><div class="pass-level"><div class="pass-rank"><small>NIV</small><strong id="pass-level">1</strong></div><div><b id="pass-title">Touriste</b><progress id="pass-xp" value="0" max="500"></progress><small id="pass-xp-text">0 XP</small></div></div><div id="pass-stats" class="pass-stats"><div><small>Monuments</small><b>0</b></div><div><small>Pays</small><b>0</b></div><div><small>Villes</small><b>0</b></div><div><small>Victoires</small><b>0</b></div></div><div class="pass-shortcuts"><button class="m-btn" id="pass-missions" type="button"><span>Missions</span><b id="pass-mission-count">—</b><span aria-hidden="true">›</span></button><button class="m-btn" id="pass-trophies" type="button"><span>Trophées</span><b id="pass-trophy-count">—</b><span aria-hidden="true">›</span></button></div><div class="pass-recent"><section class="pass-discoveries">
         <h2>Dernières découvertes <button class="m-btn" id="all-dex" type="button" aria-haspopup="dialog">Tout voir →</button></h2>
@@ -245,7 +245,7 @@
     <div id="watch-stage" hidden>
       <div id="watch-map" hidden></div>
       <div id="watch-pano" hidden></div>
-      <button id="watch-fit" type="button" class="m-btn small" hidden>Tout le trajet</button>
+      <div class="watch-map-actions"><button id="watch-fit" type="button" class="m-btn small" hidden>Tout le trajet</button><button id="watch-follow" type="button" class="m-btn small" aria-pressed="true" hidden>Suivi : activé</button></div><p id="watch-route-info" role="status" hidden>Bleu : trajet parcouru · Doré : itinéraire piéton · ★ Destination</p>
       <p id="watch-message" role="status" hidden></p>
     </div>
     <div class="res-photos" id="wait-photo"></div>
@@ -331,12 +331,12 @@
 <div class="loading" id="loading" hidden><div class="spinner"></div><p id="loading-text">Chargement…</p></div>
 
 <script src="i18n.js?v=90"></script>
-<script src="core.js?v=89" defer></script>
+<script src="core.js?v=104" defer></script>
 <script src="data.js?v=89" defer></script>
 <script src="net.js?v=9" defer></script>
 <script src="cases.js?v=38" defer></script>
-<script src="spectator.js?v=90" defer></script>
-<script src="game.js?v=103" defer></script>
+<script src="spectator.js?v=104" defer></script>
+<script src="game.js?v=104" defer></script>
 <script src="sync.js?v=10" defer></script>
 <script src="chat.js?v=4" defer></script>
 <div id="case-news" class="case-news" role="dialog" aria-label="Une du journal" hidden></div>
