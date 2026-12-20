@@ -1415,3 +1415,18 @@ button.mon-detail-thumb:focus-visible { outline:2px solid var(--gold); outline-o
  #scr-home.active .m-logo img,#scr-home .home-intro-art,#monudex[open],#monument-detail[open],#mon-photo-preview[open],#settings[open],#chat-dialog[open],#lot-dialog[open],#dex-grid.ss98-filter,#mon-progress-pane.ss98-filter,#scr-result.active :is(#res-title,#res-sub,#res-score,#res-photos),#scr-wait.active #wait-title,#hint-list .ss98-unlock,#hunt-photo-unlocked,#chat-invite-notices>*,#loading,#ss98-discovery,#ss98-discovery .ss98-medal,#favorite-monument-detail.ss98-pop{animation:none}
  #scr-home .m-btn,#scr-home .mode-icon,#monudex .recent-photo,#discoveries .recent-photo,#pass-xp::-webkit-progress-value{transition:none;scale:1;translate:none}
 }
+
+
+/* v99 — clickable photos and distinct explorer illustration */
+#scr-home button.home-intro-art{position:relative;display:block;width:100%;height:100%;min-height:180px;padding:0;border:0;border-left:1px solid #ffc43d30;border-radius:0;background:#17181d;overflow:hidden;cursor:zoom-in;animation:none}
+#scr-home button.home-intro-art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:scale .35s ease}
+.ss99-result-photo{display:block;width:100%;padding:0;border:0;border-radius:inherit;background:transparent;overflow:hidden;cursor:zoom-in}
+.ss99-result-photo img{display:block;width:100%;height:auto}
+.recent-thumb.loaded{cursor:zoom-in;position:relative}
+.recent-thumb.loaded::after,#scr-home button.home-intro-art::after,.ss99-result-photo::after{content:'';position:absolute;right:6px;bottom:6px;width:23px;height:23px;border:1px solid #ffc43d70;border-radius:6px;background:#101114d9 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffc43d' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5'/%3E%3C/svg%3E") center/15px no-repeat;opacity:.85;pointer-events:none;transition:opacity .18s ease}
+.ss99-result-photo{position:relative}
+@media(hover:hover){#scr-home button.home-intro-art:hover img{scale:1.04}.recent-thumb.loaded:hover::after,#scr-home button.home-intro-art:hover::after,.ss99-result-photo:hover::after{opacity:1}}
+.ss99-photo-button:focus-visible{outline:2px solid var(--gold);outline-offset:-3px}
+#mon-photo-large{user-select:auto;-webkit-user-drag:auto}
+@media(max-width:720px){#scr-home button.home-intro-art{height:clamp(115px,30vw,180px);min-height:0;border-left:0;border-top:1px solid #ffc43d30}}
+@media(prefers-reduced-motion:reduce){#scr-home button.home-intro-art img,.recent-thumb.loaded::after,.ss99-result-photo::after{transition:none;scale:1}}
