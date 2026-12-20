@@ -60,18 +60,14 @@
     { at: 0, type: 'text', i: 0 },
     { at: 120, type: 'text', i: 1 },
     { at: 240, type: 'text', i: 2 },
-    { at: 420, type: 'compass' },
-    { at: 540, type: 'zone' },
-    { at: 660, type: 'distance' },
+    { at: 360, type: 'compass' },
+    { at: 480, type: 'zone' },
+    { at: 600, type: 'distance' },
   ];
   const ROUND_MS = 15 * 60 * 1000; // indices toutes les 2 min, fin de manche à 15 min
   function hintsUnlocked(elapsedMs, asked = 0) {
     const byTime = HINTS.filter((h) => h.at * 1000 <= elapsedMs).length;
-    return clamp(Math.max(byTime, 1 + (asked | 0)), 1, elapsedMs<420000?3:elapsedMs<540000?4:elapsedMs<660000?5:HINTS.length);
-  }
-  function canAdvanceHint(elapsedMs, asked = 0) {
-    const n=hintsUnlocked(elapsedMs,asked);
-    return n<HINTS.length&&(n<3||elapsedMs>=HINTS[n].at*1000);
+    return clamp(Math.max(byTime, 1 + (asked | 0)), 1, HINTS.length);
   }
   function nextHintIn(elapsedMs, asked = 0) {
     const n = hintsUnlocked(elapsedMs, asked);
@@ -89,7 +85,7 @@
   function roundPoints(found) {
     return found ? soloPoints(found.ms + (found.penaltyMs || 0), found.bought) : 0;
   }
-  const missionLevel = j => j < 2 ? 1 : j < 4 ? 2 : 3;
+  const missionLevel = j => j === 0 ? 1 : j < 3 ? 2 : 3;
 
   // Point de départ : assez loin pour que le monument ne soit pas dans la première image
   const DIFF = { easy: [0.5, 1.1], normal: [1, 2.2], hard: [2, 4] }; // km au-delà de la distance de photo
@@ -150,7 +146,7 @@
   function txt(obj, lang) { if (!obj) return ''; return obj[lang] != null ? obj[lang] : obj.en != null ? obj.en : obj.fr; }
 
   const MON = {
-    distance, bearing, destination, angleGap, zoomToFov, checkPhoto, HINTS, ROUND_MS, hintsUnlocked, nextHintIn, canAdvanceHint,
+    distance, bearing, destination, angleGap, zoomToFov, checkPhoto, HINTS, ROUND_MS, hintsUnlocked, nextHintIn,
     HINT_COST, soloPoints, roundPoints, missionLevel, simplifyPath, pathLength, spawnCandidate, spawnOk, roundWinner, scores, drawMonuments, zoneCircle, fmtDist, fmtClock, txt,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = MON;
