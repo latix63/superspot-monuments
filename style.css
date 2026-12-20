@@ -1362,3 +1362,56 @@ button.mon-detail-thumb:focus-visible { outline:2px solid var(--gold); outline-o
 @media(max-width:1000px){#monudex #dex-grid>.dex-item,#monudex #dex-grid>.mon-collection-card{flex-basis:calc((100% - 24px)/3);width:calc((100% - 24px)/3)}}
 @media(max-width:720px){#monudex #dex-grid>.dex-item,#monudex #dex-grid>.mon-collection-card{flex-basis:calc((100% - 12px)/2);width:calc((100% - 12px)/2)}}
 @media(max-width:400px){#monudex #dex-grid>.dex-item,#monudex #dex-grid>.mon-collection-card{flex-basis:100%;width:100%}}
+
+
+/* v98 — premium motion; preserve all existing layout metrics */
+@keyframes ss98-enter{from{opacity:0;translate:0 6px}to{opacity:1;translate:0 0}}
+@keyframes ss98-logo{from{opacity:.55;filter:contrast(1.13) brightness(1.45)}to{opacity:1;filter:contrast(1.13) brightness(1)}}
+@keyframes ss98-pan{from{background-position:48% 50%}to{background-position:52% 50%}}
+@keyframes ss98-reveal{from{opacity:0;filter:blur(5px)}to{opacity:1;filter:blur(0)}}
+@keyframes ss98-medal{from{opacity:0;scale:.55;rotate:-12deg}to{opacity:1;scale:1;rotate:0deg}}
+@keyframes ss98-invite{from{opacity:0;translate:12px 0}to{opacity:1;translate:0 0}}
+#scr-home.active .m-logo img{animation:ss98-logo .65s ease-out both}
+#scr-home .home-intro-art{background-size:cover,115% auto;animation:ss98-pan 20s ease-in-out infinite alternate}
+#scr-home .mode-tile{background-position:center;background-size:cover}
+#scr-home .hunt-entry.mode-tile{background-image:linear-gradient(110deg,#16191de8,#16251ee0),repeating-linear-gradient(45deg,transparent 0 16px,#c6a56733 17px 18px)}
+#scr-home .case-entry.mode-tile{background-image:linear-gradient(110deg,#16191deb,#30271ce0),repeating-linear-gradient(0deg,transparent 0 8px,#c6a56744 9px 10px)}
+#scr-home .mode-main .mode-icon,#scr-home .mode-tile .mode-icon{transition:translate .18s ease,scale .18s ease}
+@media(hover:hover){
+ #scr-home .m-btn:not(:disabled):hover{box-shadow:0 0 16px #ffc43d25}
+ #scr-home .mode-main:not(:disabled):hover .mode-icon{translate:3px 0}
+ #scr-home .mode-tile:not(:disabled):hover .mode-icon{scale:1.12}
+ #monudex .mon-collection-card:hover .recent-photo,#discoveries .dex-item:hover .recent-photo{scale:1.06}
+ #scr-home .pass-stats>div:hover{border-color:#ffc43d70;background:#1a1b1e}
+}
+#scr-home .m-btn:not(:disabled):active{scale:.98}
+#monudex .recent-photo,#discoveries .recent-photo{transition:scale .28s ease}
+#monudex .mon-collection-card,#scr-home .pass-stats>div{transition:border-color .2s,box-shadow .2s,background-color .2s}
+#monudex .ss98-new{box-shadow:inset 0 0 0 1px #ffc43d,0 0 13px #ffc43d35}
+#favorite-monument-detail.ss98-pop{animation:ss98-medal .25s ease-out}
+:is(#monudex,#monument-detail,#mon-photo-preview,#settings,#chat-dialog,#lot-dialog)[open]{animation:ss98-enter .22s ease-out both}
+#dex-grid.ss98-filter,#mon-progress-pane.ss98-filter{animation:ss98-enter .22s ease-out}
+#scr-result.active :is(#res-title,#res-sub,#res-score,#res-photos),#scr-wait.active #wait-title{animation:ss98-enter .35s ease-out both}
+#scr-result.active #res-score{animation-delay:.1s}
+#hint-list .ss98-unlock,#hunt-photo-unlocked:not([hidden]){animation:ss98-reveal .38s ease-out}
+.hud-timer .hud-clock{transition:color .3s ease}
+.hud-timer .hud-clock.ss98-warn{color:#ffc43d}
+.hud-timer .hud-clock.ss98-critical{color:#ff6969}
+#hunt-pop.show #hunt-pop-title::before{content:'✓ ';color:#70e29a}
+#chat-invite-notices>*{animation:ss98-invite .24s ease-out both}
+#loading:not([hidden]){animation:ss98-enter .2s ease-out}
+#scr-home .pass-rank{background:radial-gradient(ellipse at 50% 25%,#ffc43d23,transparent 75%),#151413;box-shadow:inset 0 0 0 3px #ffc43d12,0 0 12px #ffc43d15;border-radius:12px}
+#pass-title{color:var(--gold)}
+#pass-xp::-webkit-progress-value{background:linear-gradient(90deg,#9a702c,#ffc43d);transition:width .5s ease}
+#pass-xp::-moz-progress-bar{background:linear-gradient(90deg,#9a702c,#ffc43d)}
+#ss98-discovery{position:fixed;z-index:10000;top:clamp(8px,4vh,36px);left:50%;translate:-50% 0;width:min(380px,calc(100% - 24px));box-sizing:border-box;padding:18px 40px 18px 18px;border:1px solid #ffc43d99;border-radius:14px;background:radial-gradient(ellipse at 15% 0,#493817,#17181b 65%);color:#fff;box-shadow:0 12px 40px #0009;text-align:center;pointer-events:none;animation:ss98-enter .35s ease-out}
+#ss98-discovery[hidden]{display:none}
+#ss98-discovery .ss98-medal{display:block;color:#ffc43d;font-size:2rem;line-height:1;animation:ss98-medal .55s ease-out}
+#ss98-discovery small{display:block;color:#ffc43d;letter-spacing:.08em;margin:8px 0;font-weight:700}
+#ss98-discovery strong{display:block;font-size:1.3rem;overflow-wrap:anywhere}
+#ss98-discovery p{margin:6px 0 0;color:#e3d3ad;font-size:.85rem}
+#ss98-discovery button{pointer-events:auto;position:absolute;right:9px;top:9px}
+@media(prefers-reduced-motion:reduce){
+ #scr-home.active .m-logo img,#scr-home .home-intro-art,#monudex[open],#monument-detail[open],#mon-photo-preview[open],#settings[open],#chat-dialog[open],#lot-dialog[open],#dex-grid.ss98-filter,#mon-progress-pane.ss98-filter,#scr-result.active :is(#res-title,#res-sub,#res-score,#res-photos),#scr-wait.active #wait-title,#hint-list .ss98-unlock,#hunt-photo-unlocked,#chat-invite-notices>*,#loading,#ss98-discovery,#ss98-discovery .ss98-medal,#favorite-monument-detail.ss98-pop{animation:none}
+ #scr-home .m-btn,#scr-home .mode-icon,#monudex .recent-photo,#discoveries .recent-photo,#pass-xp::-webkit-progress-value{transition:none;scale:1;translate:none}
+}
