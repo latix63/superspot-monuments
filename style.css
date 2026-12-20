@@ -1345,7 +1345,7 @@ button.mon-detail-thumb:focus-visible { outline:2px solid var(--gold); outline-o
 /* v95 — isolated catalogue cards: no legacy .dex-item layout on photo cards. */
 #monudex[open]>header{flex:0 0 auto}
 #monudex #dex-grid:not([hidden]){display:flex;flex-flow:row wrap;align-items:flex-start;align-content:flex-start;flex:1 1 auto;min-height:0;gap:12px;overflow-y:auto;overflow-x:hidden}
-#monudex #dex-grid>.dex-item,#monudex #dex-grid>.mon-collection-card{box-sizing:border-box;flex:0 0 calc((100% - 36px)/4);width:calc((100% - 36px)/4);min-width:0;max-width:none;transform:none}
+#monudex #dex-grid>.dex-item,#monudex #dex-grid>.mon-collection-card{box-sizing:border-box;flex:0 0 calc((100% - 48px)/5);width:calc((100% - 48px)/5);min-width:0;max-width:none;transform:none}
 #monudex #dex-grid>.mon-collection-card{appearance:none;display:block;position:relative;height:auto;min-height:0;margin:0;padding:10px;overflow:hidden;text-align:left;color:var(--text);font:inherit;background:linear-gradient(100deg,#ffc43d17,transparent),var(--panel-2);border:1px solid #ffc43d80;border-left:3px solid var(--rarity,var(--gold));border-radius:10px;cursor:pointer}
 #monudex #dex-grid>.mon-collection-card:hover,#monudex #dex-grid>.mon-collection-card:focus-visible{outline:1px solid var(--gold)}
 #monudex #dex-grid>.mon-collection-card>.recent-thumb{display:block;position:relative;width:100%;height:auto;aspect-ratio:16/9;margin:0;overflow:hidden;background:#101114;border-radius:6px;color:var(--gold)}
@@ -1358,6 +1358,7 @@ button.mon-detail-thumb:focus-visible { outline:2px solid var(--gold); outline-o
 #monudex #dex-grid .mon-card-caption>.mon-card-city{display:block;margin:4px 0 0 34px;color:var(--muted);font-size:.8rem;line-height:1.3}
 #monudex #dex-grid .mon-card-caption>.mon-card-time{display:block;clear:both;text-align:right;margin:5px 0 0;color:var(--gold);font-variant-numeric:tabular-nums}
 #monudex #dex-grid>p{flex:0 0 100%}
+@media(min-width:1001px) and (max-width:1199px){#monudex #dex-grid>.dex-item,#monudex #dex-grid>.mon-collection-card{flex-basis:calc((100% - 36px)/4);width:calc((100% - 36px)/4)}}
 @media(max-width:1000px){#monudex #dex-grid>.dex-item,#monudex #dex-grid>.mon-collection-card{flex-basis:calc((100% - 24px)/3);width:calc((100% - 24px)/3)}}
 @media(max-width:720px){#monudex #dex-grid>.dex-item,#monudex #dex-grid>.mon-collection-card{flex-basis:calc((100% - 12px)/2);width:calc((100% - 12px)/2)}}
 @media(max-width:400px){#monudex #dex-grid>.dex-item,#monudex #dex-grid>.mon-collection-card{flex-basis:100%;width:100%}}
