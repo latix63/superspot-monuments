@@ -267,11 +267,16 @@ function renderCollection() {
     (status === 'all' || (status === 'pending' ? !!m.pending : status === 'favorites' ? !!best[m.id] && favorites.has(m.id) : !!best[m.id] === (status === 'found'))));
   const sort=$('#dex-sort').value;
   items.sort((a,b) => Number(!!best[b.id])-Number(!!best[a.id]) || (sort==='name'&&best[a.id]&&best[b.id]?mText(a,'name').localeCompare(mText(b,'name')):sort==='time'?(best[a.id]||Infinity)-(best[b.id]||Infinity):sort==='rarity'?rarityIndex(b)-rarityIndex(a):countryName(a.cc).localeCompare(countryName(b.cc),window.LOC||'fr')));
-  $('#dex-grid').innerHTML = items.map(m => best[m.id]&&!m.pending?recentDiscoveryCard(m,best):dexCard(m,best)).join('') ||
+  $('#dex-grid').innerHTML = items.map(m => best[m.id]&&!m.pending?collectionGridCard(m,best):dexCard(m,best)).join('') ||
     `<p>${esc(tr('Aucun monument pour ces filtres.'))}</p>`;
   loadRecentPhotos($('#dex-grid'));
 }
 
+// Separate catalogue markup from the compact home discovery rows.
+function collectionGridCard(m,best){
+ const country=esc(countryName(m.cc));
+ return `<button type="button" class="dex-item got mon-collection-card rarity-${rarityIndex(m)}" data-monument="${esc(m.id)}" aria-haspopup="dialog"><span class="recent-thumb" aria-hidden="true"><svg viewBox="0 0 32 32" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 13L16 5l12 8H4ZM7 15v10m6-10v10m6-10v10M4 27h24"/></svg><img class="recent-photo" alt="" hidden decoding="async" referrerpolicy="no-referrer"></span><span class="mon-collection-info"><span class="mon-collection-title"><img data-cc="${esc(m.cc)}" src="${flagUrl(m.cc)}" alt="${country}" title="${country}" width="26" height="19"><span>${esc(mText(m,'name'))}${dexFavorites().has(m.id)?' ★':''}</span></span><small>${esc(mText(m,'city'))}</small><b>${MON.fmtClock(best[m.id])}</b></span></button>`;
+}
 function recentDiscoveryCard(m,best) {
   return dexCard(m,best).replace(/(aria-haspopup="dialog">)/,'$1<span class="recent-thumb" aria-hidden="true"><svg viewBox="0 0 32 32" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 13L16 5l12 8H4ZM7 15v10m6-10v10m6-10v10m6-10v10M4 27h24"/></svg><img class="recent-photo" alt="" hidden decoding="async" referrerpolicy="no-referrer"></span>');
 }
