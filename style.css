@@ -1377,3 +1377,11 @@ button.mon-detail-thumb:focus-visible { outline:2px solid var(--gold); outline-o
 #monudex #dex-grid .mon-collection-title>span{display:block;flex:1 1 0;min-width:0;margin:0;padding:0;text-align:left;white-space:normal;overflow-wrap:break-word}
 #monudex #dex-grid .mon-collection-info>small{display:block;text-align:left;margin:4px 0 0 34px;padding:0}
 #monudex #dex-grid .mon-collection-info>b{display:block;text-align:right;margin:5px 0 0;padding:0}
+
+/* v94 — explicit caption grid, no inherited flex rules on nested spans. */
+#monudex #dex-grid > button.mon-collection-card{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:0;text-align:left}
+#monudex #dex-grid > button.mon-collection-card > .mon-card-caption{box-sizing:border-box;display:grid;grid-template-columns:26px minmax(0,1fr);grid-template-rows:auto auto auto;column-gap:8px;row-gap:5px;flex:0 0 auto;width:100%;min-width:0;margin:0;padding:16px 0 3px;text-align:left;align-items:start;justify-items:stretch}
+#monudex #dex-grid .mon-card-caption > .mon-card-flag{grid-column:1;grid-row:1;display:block;width:26px;height:19px;margin:0;padding:0;justify-self:start;align-self:start;object-fit:cover}
+#monudex #dex-grid .mon-card-caption > .mon-card-name{grid-column:2;grid-row:1;min-width:0;margin:0;padding:0;text-align:left;font-weight:700;line-height:1.35;white-space:normal;overflow-wrap:break-word}
+#monudex #dex-grid .mon-card-caption > .mon-card-city{grid-column:2;grid-row:2;margin:0;padding:0;text-align:left;line-height:1.3}
+#monudex #dex-grid .mon-card-caption > .mon-card-time{grid-column:1/-1;grid-row:3;justify-self:end;margin:2px 0 0;padding:0}
