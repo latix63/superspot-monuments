@@ -323,30 +323,12 @@ function renderDex() {
   setTimeout(warmMonPhotos,1200);
 }
 
-let ss99PhotoTrigger=null;
-function ss99OpenPhoto(img,title,trigger){
-  const preview=$('#mon-photo-preview');
-  if(preview.open||!img||img.hidden||!img.complete||!img.naturalWidth)return false;
-  const src=img.currentSrc||img.src;
-  if(!src)return false;
-  const large=$('#mon-photo-large');
-  large.alt=title; large.src=src;
-  $('#mon-photo-title').textContent=title;
-  ss99PhotoTrigger=trigger;
-  preview.showModal();
-  return true;
-}
 function initCollection() {
   const dialog = $('#monudex');
   for (const grid of [$('#discoveries'), $('#dex-grid')]) {
     grid.addEventListener('click', event => {
       const card = event.target.closest('button[data-monument]');
-      if (card && grid.contains(card)) {
-        const m=byId(card.dataset.monument);
-        if(m&&event.target.closest('.recent-thumb')&&ss99OpenPhoto(card.querySelector('.recent-photo'),mText(m,'name'),card))return;
-        openMonumentDetail(m);
-        return;
-      }
+      if (card && grid.contains(card)) openMonumentDetail(byId(card.dataset.monument));
       const candidate=event.target.closest('button[data-lot]');
       if(candidate && grid.contains(candidate)){dialog.close();openLot().then(()=>{if($('#lot-dialog').open){$('#lot-select').value=candidate.dataset.lot;renderLot();}});}
     });
@@ -397,18 +379,9 @@ function initCollection() {
     large.src = img.currentSrc || img.src;
     preview.showModal();
   });
-  for(const root of [$('#res-photos'),$('#wait-photo'),$('.home-intro-art')]){
-    if(!root)continue;
-    root.addEventListener('click',event=>{
-      const trigger=event.target.closest('button.ss99-photo-button');
-      if(!trigger||!root.contains(trigger)&&root!==trigger)return;
-      const img=trigger.querySelector('img');
-      ss99OpenPhoto(img,img.alt||trigger.getAttribute('aria-label')||'',trigger);
-    });
-  }
   $('#mon-photo-close').onclick = () => preview.close();
   preview.addEventListener('click', event => { if (event.target === preview) preview.close(); });
-  preview.addEventListener('close', () => { large.removeAttribute('src'); const trigger=ss99PhotoTrigger; ss99PhotoTrigger=null; if ($('#monument-detail').open) $('#mon-detail-zoom')?.focus({preventScroll:true}); else if(trigger?.isConnected)trigger.focus({preventScroll:true}); });
+  preview.addEventListener('close', () => { large.removeAttribute('src'); if ($('#monument-detail').open) $('#mon-detail-zoom')?.focus({preventScroll:true}); });
   $('#favorite-monument-detail').onclick = toggleMonumentFavorite;
   $('#dex-status').querySelector('[value="favorites"]').textContent = dexLabel('Mes favoris','My favorites');
 }
@@ -2214,7 +2187,7 @@ function quitGame() {
 }
 function photoHtml(found, label) {
   if (!found) return '';
-  return `<figure><button type="button" class="ss99-photo-button ss99-result-photo" aria-label="${esc(dexLabel('Agrandir la photo','Enlarge photo'))}"><img src="${esc(staticUrl(found.shot))}" alt="${esc(label)}" width="640" height="400"></button><figcaption>${esc(label)} · <b>${MON.fmtClock(found.ms)}</b></figcaption></figure>`;
+  return `<figure><img src="${esc(staticUrl(found.shot))}" alt="${esc(label)}" width="640" height="400"><figcaption>${esc(label)} · <b>${MON.fmtClock(found.ms)}</b></figcaption></figure>`;
 }
 function mapsLink(m) { return `https://www.google.com/maps/search/?api=1&query=${m.lat},${m.lng}`; }
 function renderWhere(m) {
