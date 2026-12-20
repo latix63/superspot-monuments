@@ -275,7 +275,7 @@ function renderCollection() {
 // Separate catalogue markup from the compact home discovery rows.
 function collectionGridCard(m,best){
  const country=esc(countryName(m.cc));
- return `<button type="button" class="mon-collection-card rarity-${rarityIndex(m)}" data-monument="${esc(m.id)}" aria-haspopup="dialog"><span class="recent-thumb" aria-hidden="true"><svg viewBox="0 0 32 32" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 13L16 5l12 8H4ZM7 15v10m6-10v10m6-10v10M4 27h24"/></svg><img class="recent-photo" alt="" hidden decoding="async" referrerpolicy="no-referrer"></span><div class="mon-card-caption"><img class="mon-card-flag" data-cc="${esc(m.cc)}" src="${flagUrl(m.cc)}" alt="${country}" title="${country}" width="26" height="19"><div class="mon-card-name" title="${esc(mText(m,'name'))}">${esc(mText(m,'name'))}${dexFavorites().has(m.id)?' ★':''}</div><small class="mon-card-city">${esc(mText(m,'city'))}</small><b class="mon-card-time">${MON.fmtClock(best[m.id])}</b></div></button>`;
+ return `<button type="button" class="mon-collection-card rarity-${rarityIndex(m)}${ss98Latest===m.id?' ss98-new':''}" data-monument="${esc(m.id)}" aria-haspopup="dialog"><span class="recent-thumb" aria-hidden="true"><svg viewBox="0 0 32 32" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 13L16 5l12 8H4ZM7 15v10m6-10v10m6-10v10M4 27h24"/></svg><img class="recent-photo" alt="" hidden decoding="async" referrerpolicy="no-referrer"></span><div class="mon-card-caption"><img class="mon-card-flag" data-cc="${esc(m.cc)}" src="${flagUrl(m.cc)}" alt="${country}" title="${country}" width="26" height="19"><div class="mon-card-name" title="${esc(mText(m,'name'))}">${esc(mText(m,'name'))}${dexFavorites().has(m.id)?' ★':''}</div><small class="mon-card-city">${esc(mText(m,'city'))}</small><b class="mon-card-time">${MON.fmtClock(best[m.id])}</b></div></button>`;
 }
 function recentDiscoveryCard(m,best) {
   return dexCard(m,best).replace(/(aria-haspopup="dialog">)/,'$1<span class="recent-thumb" aria-hidden="true"><svg viewBox="0 0 32 32" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 13L16 5l12 8H4ZM7 15v10m6-10v10m6-10v10m6-10v10M4 27h24"/></svg><img class="recent-photo" alt="" hidden decoding="async" referrerpolicy="no-referrer"></span>');
@@ -1988,6 +1988,9 @@ function tickRound() {
   if(caseActive()&&$('#case-dialog').open){caseLockTick();}
   const el = elapsed();
   $('#hud-clock').textContent = MON.fmtClock(S.monumentCheck?.ms??el)+(unlimitedTime()?' ∞':'');
+  const remaining=unlimitedTime()?Infinity:MON.ROUND_MS-el;
+  $('#hud-clock').classList.toggle('ss98-warn',remaining<=60000&&remaining>15000);
+  $('#hud-clock').classList.toggle('ss98-critical',remaining<=15000);
   renderHuntControls();
   $('#clock-arc').setAttribute('stroke-dashoffset', unlimitedTime()?0:Math.min(100, 100 * el / MON.ROUND_MS));
   if (!S.startAt) { $('#btn-hint').hidden = true; $('#hint-next').textContent = ''; return; }
@@ -2030,6 +2033,7 @@ function renderHints() {
   renderTargetPreview();
   if(caseActive()&&caseState().stage<3){$('#hint-list').replaceChildren();$('#compass-target').hidden=true;return;}
   const n = hintCount();
+  const previousHints=S.shownHints;
   $('#hint-list').start=(huntActive()||classicSoloHints())?2:1;
   renderMission(); S.shownHints = n;
   const pos = livePanoPos();
@@ -2041,6 +2045,7 @@ function renderHints() {
     return `<li class="live">${esc(tr('Le monument est dans le cercle rouge de la carte.'))}</li>`;
   });
   $('#hint-list').innerHTML = items.join('') +((huntActive()||classicSoloHints())?Array.from({length:classicSoloHints()?5-shown.length:MON.HINTS.length-n}).map(()=>`<li class="locked-hint" aria-label="Indice verrouillé"><span aria-hidden="true">Indice mystérieux à découvrir</span> 🔒</li>`).join(''):'');
+  if(Number.isFinite(previousHints)&&n>previousHints){const revealed=[...$('#hint-list').querySelectorAll('li:not(.locked-hint)')];revealed.slice(-Math.min(n-previousHints,revealed.length||1)).forEach(li=>li.classList.add('ss98-unlock'));}
   $('#hunt-photo-index').hidden=!(huntActive()||classicSoloHints());$('#hunt-photo-lock').hidden=huntPhotoOn();$('#hunt-photo-unlocked').hidden=!huntPhotoOn();
   renderHuntControls();
   const compass = shown.some((h) => h.type === 'compass');
@@ -2217,9 +2222,24 @@ function renderResultMap(m, spawn, lines) {
   $('#res-legend').innerHTML = [`<span><i style="background:#3ecf6e"></i>${esc(tr('Départ'))}</span>`, `<span><i style="background:#ffc43d"></i>${esc(mText(m, 'name'))}</span>`]
     .concat(lines.filter((l) => l.path && l.path.length).map((l) => `<span><i style="background:${l.color}"></i>${esc(l.name)} · ${fmtDist(MON.pathLength(l.path))}</span>`)).join('');
 }
+var ss98Latest = null, ss98NoticeTimer;
+function ss98Discovery(m,xp){
+  ss98Latest=m.id;
+  const box=document.getElementById('ss98-discovery');
+  if(!box)return;
+  box.querySelector('small').textContent=dexLabel('Nouveau monument découvert','New landmark discovered');
+  box.querySelector('strong').textContent=mText(m,'name');
+  box.querySelector('p').textContent=mText(m,'city')+' · '+countryName(m.cc)+' · +'+xp+' XP';
+  box.hidden=false;
+  clearTimeout(ss98NoticeTimer);
+  ss98NoticeTimer=setTimeout(()=>{box.hidden=true;},4500);
+  sfx('found');
+}
 function saveBest(m, ms, shot) {
   if (S.mode === 'solo' && S.solo?.testId) return false;
   const best = store.get(BEST_KEY) || {};
+  const first = !best[m.id] && !m.pending;
+  const oldXp = first ? passData().xp : 0;
   const isBest = !best[m.id] || ms < best[m.id];
   if (shot && shot.pano) {
     const shots = store.get(DEX_SHOTS_KEY) || {};
@@ -2229,6 +2249,7 @@ function saveBest(m, ms, shot) {
     best[m.id] = ms;
     store.set(BEST_KEY, best);
     window.dispatchEvent(new Event('monuments-record'));
+    if(first)ss98Discovery(m,passData().xp-oldXp);
   }
   return isBest;
 }
@@ -2881,3 +2902,15 @@ initHome();
   const s = loadSolo();
   if (s && localStorage.getItem(KEY_STORAGE) && localStorage.getItem(NAME_STORAGE)) { readIdentity(); resumeSolo(s); }
 })();
+
+// v98: visual-only interactions; existing scoring and input handlers remain authoritative.
+document.addEventListener('click',e=>{
+ const favorite=e.target.closest('#favorite-monument-detail');
+ if(favorite){favorite.classList.remove('ss98-pop');void favorite.offsetWidth;favorite.classList.add('ss98-pop');}
+ if(e.target.closest('[data-mon-tab],#dex-rarity-counts button'))ss98FilterMotion();
+ if(e.target.closest('#ss98-dismiss')){document.getElementById('ss98-discovery').hidden=true;}
+});
+function ss98FilterMotion(){
+ for(const id of ['dex-grid','mon-progress-pane']){const el=document.getElementById(id);if(!el||el.hidden)continue;el.classList.remove('ss98-filter');void el.offsetWidth;el.classList.add('ss98-filter');}
+}
+for(const type of ['change','input'])document.addEventListener(type,e=>{if(e.target.matches('#dex-status,#dex-country,#dex-rarity,#dex-sort,#dex-search'))ss98FilterMotion();});
