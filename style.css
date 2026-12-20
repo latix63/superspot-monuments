@@ -1368,3 +1368,12 @@ button.mon-detail-thumb:focus-visible { outline:2px solid var(--gold); outline-o
 @media(max-width:1000px){#monudex #dex-grid>.dex-item{flex-basis:calc((100% - 24px)/3);width:calc((100% - 24px)/3)}}
 @media(max-width:720px){#monudex #dex-grid>.dex-item{flex-basis:calc((100% - 12px)/2);width:calc((100% - 12px)/2)}}
 @media(max-width:400px){#monudex #dex-grid>.dex-item{flex-basis:100%;width:100%}}
+
+/* v93 — alignement du texte et du drapeau sur le bord gauche de la photo */
+#monudex #dex-grid>.mon-collection-card{gap:12px}
+#monudex #dex-grid>.mon-collection-card>.mon-collection-info{display:block;width:100%;margin:0;padding:0;text-align:left;align-self:stretch}
+#monudex #dex-grid .mon-collection-title{display:flex;width:100%;justify-content:flex-start;align-items:center;gap:8px;margin:0;padding:0;text-align:left}
+#monudex #dex-grid .mon-collection-title>img[data-cc]{display:block;flex:0 0 26px;width:26px;height:19px;margin:0;align-self:center}
+#monudex #dex-grid .mon-collection-title>span{display:block;flex:1 1 0;min-width:0;margin:0;padding:0;text-align:left;white-space:normal;overflow-wrap:break-word}
+#monudex #dex-grid .mon-collection-info>small{display:block;text-align:left;margin:4px 0 0 34px;padding:0}
+#monudex #dex-grid .mon-collection-info>b{display:block;text-align:right;margin:5px 0 0;padding:0}
