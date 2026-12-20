@@ -12,7 +12,7 @@
   "GB": [
     "une plaque arrière jaune;un pub britannique@amenity:pub;un marquage LOOK RIGHT;une Mini moderne;une boîte postale rouge@amenity:post_box;une maison en briques avec bow-window",
     "un bus à impériale;un taxi britannique;un Fish & Chips@cuisine:fish_and_chips;un drapeau Union Jack;une enseigne de bookmaker@shop:bookmaker;un passage piéton avec balises Belisha;un Land Rover Defender",
-    "une cabine téléphonique rouge@amenity:telephone;!une Mini classique;une boîte postale avec monogramme royal@amenity:post_box;!une cabine de police bleue;un pub avec enseigne animalière@amenity:pub;!un ancien bus Routemaster;une ancienne borne kilométrique britannique@historic:milestone;une enseigne de pub en ferronnerie;une plaque historique bleue sur un bâtiment"
+    "une cabine téléphonique rouge@amenity:telephone;!une Mini classique;une boîte postale avec monogramme royal@amenity:post_box;!une cabine de police bleue;un pub avec enseigne animalière@amenity:pub;!un ancien bus Routemaster;une ancienne borne kilométrique britannique@historic:milestone;une enseigne de pub en ferronnerie;une plaque historique bleue sur un bâtiment;une enseigne britannique ancienne peinte sur une façade;une borne de rue britannique portant un blason"
   ],
   "IT": [
     "une Fiat;une Alfa Romeo;une pizzeria@cuisine:pizza;un scooter italien;une enseigne Bar;des volets traditionnels italiens",
